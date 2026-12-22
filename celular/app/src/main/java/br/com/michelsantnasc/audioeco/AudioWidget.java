@@ -28,6 +28,10 @@ public class AudioWidget extends AppWidgetProvider {
                         ? "Procurando o PC..." : "Tocando: " + AudioService.nomePc)
                 : "Toque para conectar";
         visao.setTextViewText(R.id.widget_estado, estado);
+        String bateria = BluetoothBateria.texto(contexto);
+        visao.setTextViewText(R.id.widget_bateria, bateria == null ? "" : bateria);
+        visao.setViewVisibility(R.id.widget_bateria,
+                bateria == null ? android.view.View.GONE : android.view.View.VISIBLE);
 
         Intent alternar = new Intent(contexto, AudioService.class)
                 .setAction(AudioService.ACAO_ALTERNAR);
