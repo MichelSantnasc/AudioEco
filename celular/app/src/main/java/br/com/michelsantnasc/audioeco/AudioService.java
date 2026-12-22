@@ -15,6 +15,8 @@ import android.media.AudioTrack;
 import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
 import android.os.Build;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.IBinder;
 
 import java.net.DatagramPacket;
@@ -84,6 +86,8 @@ public class AudioService extends Service {
     private Thread threadOuvir;
     private Thread threadMic;
     private DatagramSocket socketDescoberta;
+    private WifiManager.WifiLock travaWifi;
+    private long maiorSequenciaRecebida = -1;
     private DatagramSocket socketOuvir;
 
     @Override
@@ -142,6 +146,10 @@ public class AudioService extends Service {
             try {
                 socketDescoberta = new DatagramSocket(PORTA_DESCOBERTA);
                 socketDescoberta.setBroadcast(true);
+                try {
+                    socketDescoberta.setTrafficClass(0xB8); // prioridade voz
+                } catch (Exception ignored) {
+                }
                 socketDescoberta.setSoTimeout(1000);
                 // hello montado a cada envio, com a qualidade atual
                 InetAddress broadcast = InetAddress.getByName("255.255.255.255");

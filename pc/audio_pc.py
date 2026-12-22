@@ -108,7 +108,8 @@ class Estado:
         self.pacotes_som = 0         # enviados ao celular
         self.pacotes_capturados = 0  # capturados do Windows (mesmo sem celular)
         self.pacotes_mic = 0
-        self.pacotes_descartados = 0  # fila de envio cheia (Wi-Fi engasgou)
+        self.pacotes_descartados = 0
+        self.historico: dict[int, bytes] = {}  # ultimos pacotes, p/ reenvio  # fila de envio cheia (Wi-Fi engasgou)
 
 
 def listar_dispositivos() -> None:
@@ -204,6 +205,10 @@ def thread_som_pc(estado: Estado, trecho: str = "") -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     # Fila de envio maior: absorve engasgo da Wi-Fi sem estourar (WinError 10055).
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 512 * 1024)
+    try:
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 0xB8)  # prioridade voz
+    except OSError:
+        pass
     seq = 0
     # 2 canais sempre: WASAPI grava lixo se pedir 1 canal so.
     with loopback.recorder(samplerate=TAXA, channels=2,
