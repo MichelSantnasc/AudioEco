@@ -20,7 +20,7 @@ final class BluetoothBateria {
             if (Build.VERSION.SDK_INT >= 31
                     && contexto.checkSelfPermission("android.permission.BLUETOOTH_CONNECT")
                             != PackageManager.PERMISSION_GRANTED) {
-                return null;
+                return "🎧 abra o app e permita o Bluetooth";
             }
             BluetoothAdapter adaptador = BluetoothAdapter.getDefaultAdapter();
             if (adaptador == null || !adaptador.isEnabled()) return null;
