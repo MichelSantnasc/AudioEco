@@ -7,7 +7,10 @@ import android.content.pm.PackageManager;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Shader;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -266,9 +269,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Barrinhas verticais verde->azul, altura conforme a forca do som. */
+    /** Onda flutuando: forma preenchida e suave, verde->azul. */
     private class OndaView extends View {
         private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path caminho = new Path();
 
         OndaView(Context contexto) {
             super(contexto);
@@ -278,23 +282,43 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas tela) {
             super.onDraw(tela);
             float[] historico = AudioService.historicoNivel;
-            int barras = historico.length;
-            float passo = (float) getWidth() / barras;
-            float alturaMax = getHeight() - dp(6);
-            for (int i = 0; i < barras; i++) {
-                float forca = Math.min(1f, historico[i] * 1.7f);
-                float h = Math.max(dp(4), forca * alturaMax);
-                float x = i * passo + dp(1);
-                float fracao = (float) i / (barras - 1);
-                int r = (int) (16 + (37 - 16) * fracao);
-                int g = (int) (185 + (99 - 185) * fracao);
-                int b = (int) (129 + (235 - 129) * fracao);
-                pincel.setColor(AudioService.ouvindo
-                        ? Color.rgb(r, g, b) : CARTAO);
-                tela.drawRoundRect(new RectF(x, (getHeight() - h) / 2,
-                        x + passo - dp(2), (getHeight() + h) / 2),
-                        dp(3), dp(3), pincel);
+            int pontos = historico.length;
+            float largura = getWidth();
+            float centro = getHeight() / 2f;
+            float amplitudeMax = getHeight() / 2f - dp(4);
+            float[] amplitudes = new float[pontos];
+            for (int i = 0; i < pontos; i++) {
+                float antes = historico[Math.max(0, i - 1)];
+                float depois = historico[Math.min(pontos - 1, i + 1)];
+                float suave = (antes + historico[i] * 2 + depois) / 4f;
+                amplitudes[i] = Math.max(dp(2),
+                        Math.min(1f, suave * 1.7f) * amplitudeMax);
             }
+            caminho.reset();
+            caminho.moveTo(0, centro - amplitudes[0]);
+            for (int i = 1; i < pontos; i++) {
+                float x = largura * i / (pontos - 1);
+                float xAntes = largura * (i - 1) / (pontos - 1);
+                caminho.quadTo(xAntes, centro - amplitudes[i - 1],
+                        (xAntes + x) / 2, centro - (amplitudes[i - 1] + amplitudes[i]) / 2);
+            }
+            caminho.lineTo(largura, centro - amplitudes[pontos - 1]);
+            for (int i = pontos - 1; i >= 1; i--) {
+                float x = largura * i / (pontos - 1);
+                float xAntes = largura * (i - 1) / (pontos - 1);
+                caminho.quadTo(x, centro + amplitudes[i],
+                        (xAntes + x) / 2, centro + (amplitudes[i - 1] + amplitudes[i]) / 2);
+            }
+            caminho.lineTo(0, centro + amplitudes[0]);
+            caminho.close();
+            if (AudioService.ouvindo) {
+                pincel.setShader(new LinearGradient(0, 0, largura, 0,
+                        ESMERALDA, AZUL, Shader.TileMode.CLAMP));
+            } else {
+                pincel.setShader(null);
+                pincel.setColor(CARTAO);
+            }
+            tela.drawPath(caminho, pincel);
         }
     }
 }
