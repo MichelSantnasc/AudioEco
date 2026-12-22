@@ -22,6 +22,8 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
+import java.util.TreeMap;
 
 /**
  * Audio Eco: os dois sentidos com o programinha do PC, so na Wi-Fi de casa.
@@ -46,6 +48,8 @@ public class AudioService extends Service {
     public static volatile String nomePc = "";
     public static volatile long pacotesRecebidos = 0;
     public static volatile long pacotesEnviados = 0;
+    public static volatile long pacotesPerdidos = 0;
+    public static volatile int bufferMs = 0;
 
     private static final int PORTA_DESCOBERTA = 50004;
     private static final int PORTA_SOM_PC = 50005;
@@ -159,9 +163,57 @@ public class AudioService extends Service {
 
     // ---------- PC -> celular (ouvir) ----------
 
+    // Buffer de jitter: guarda alguns pacotes para absorver a variacao da
+    // Wi-Fi, toca na ordem do numero de sequencia, disfarca pacote perdido
+    // repetindo o anterior mais baixo, limita o atraso pulando pacotes se
+    // acumular demais e corrige a deriva de relogio PC x celular tirando ou
+    // repetindo 1 frame de vez em quando (inaudivel).
+    private static final int ALVO_PACOTES = 6;   // ~60 ms de reserva
+    private static final int MAX_PACOTES = 14;   // acima disso pula p/ nao atrasar
+
     private void iniciarOuvir() {
         ouvindo = true;
+        final TreeMap<Long, byte[]> fila = new TreeMap<>();
+        final Object trava = new Object();
+
+        // Recebe e enfileira por numero de sequencia.
         threadOuvir = new Thread(() -> {
+            try {
+                socketOuvir = new DatagramSocket(PORTA_SOM_PC);
+                socketOuvir.setReceiveBufferSize(256 * 1024);
+                socketOuvir.setSoTimeout(1000);
+                byte[] buffer = new byte[65535];
+                while (ativo && ouvindo) {
+                    DatagramPacket pacote = new DatagramPacket(buffer, buffer.length);
+                    try {
+                        socketOuvir.receive(pacote);
+                    } catch (Exception e) {
+                        continue;
+                    }
+                    int tam = pacote.getLength();
+                    if (tam <= CABECALHO) continue;
+                    if (buffer[0] != 'A' || buffer[1] != 'U' || buffer[2] != 'P' || buffer[3] != 'C') {
+                        continue;
+                    }
+                    long seq = ((buffer[4] & 0xFFL) << 24) | ((buffer[5] & 0xFFL) << 16)
+                            | ((buffer[6] & 0xFFL) << 8) | (buffer[7] & 0xFFL);
+                    byte[] pcm = Arrays.copyOfRange(buffer, CABECALHO, tam);
+                    pacotesRecebidos++;
+                    synchronized (trava) {
+                        fila.put(seq, pcm);
+                        trava.notifyAll();
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (socketOuvir != null) socketOuvir.close();
+                synchronized (trava) { trava.notifyAll(); }
+            }
+        }, "ouvir-recebe");
+        threadOuvir.start();
+
+        // Toca na ordem, com reserva, disfarce de perda e correcao de deriva.
+        new Thread(() -> {
             AudioTrack tocador = null;
             try {
                 int minimo = AudioTrack.getMinBufferSize(TAXA,
@@ -176,40 +228,81 @@ public class AudioService extends Service {
                                 .setSampleRate(TAXA)
                                 .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                                 .build())
-                        .setBufferSizeInBytes(Math.max(minimo, FRAMES * 2 * 2 * 6))
+                        .setBufferSizeInBytes(Math.max(minimo, FRAMES * 2 * 2 * 4))
                         .setTransferMode(AudioTrack.MODE_STREAM)
                         .build();
                 tocador.play();
 
-                socketOuvir = new DatagramSocket(PORTA_SOM_PC);
-                socketOuvir.setReceiveBufferSize(256 * 1024);
-                socketOuvir.setSoTimeout(1000);
-                byte[] buffer = new byte[65535];
+                long esperado = -1;
+                byte[] ultimo = null;
                 while (ativo && ouvindo) {
-                    DatagramPacket pacote = new DatagramPacket(buffer, buffer.length);
-                    try {
-                        socketOuvir.receive(pacote);
-                    } catch (Exception e) {
-                        continue;
+                    byte[] pcm = null;
+                    synchronized (trava) {
+                        // Espera encher a reserva antes de comecar (e ao reconectar).
+                        while (ativo && ouvindo && fila.size() < ALVO_PACOTES) {
+                            trava.wait(200);
+                        }
+                        if (!ativo || !ouvindo) break;
+                        if (esperado < 0 || !fila.containsKey(esperado)) {
+                            long primeiro = fila.firstKey();
+                            // Salto grande = PC reiniciou ou atraso demais: ressincroniza.
+                            if (esperado < 0 || Math.abs(primeiro - esperado) > MAX_PACOTES) {
+                                esperado = primeiro;
+                            }
+                        }
+                        if (fila.size() > MAX_PACOTES) {
+                            // Acumulou: pula os mais antigos p/ o atraso nao crescer.
+                            while (fila.size() > ALVO_PACOTES + 2) fila.pollFirstEntry();
+                            esperado = fila.firstKey();
+                        }
+                        pcm = fila.remove(esperado);
+                        if (pcm == null) {
+                            // Pacote perdido: espera um tiquinho, depois disfarca.
+                            trava.wait(15);
+                            pcm = fila.remove(esperado);
+                        }
+                        bufferMs = fila.size() * 10;
                     }
-                    if (pacote.getLength() <= CABECALHO) continue;
-                    if (buffer[0] != 'A' || buffer[1] != 'U' || buffer[2] != 'P' || buffer[3] != 'C') {
-                        continue;
+                    if (pcm == null) {
+                        pacotesPerdidos++;
+                        pcm = ultimo != null ? atenuar(ultimo) : new byte[FRAMES * 4];
+                    } else {
+                        ultimo = pcm;
                     }
-                    pacotesRecebidos++;
-                    tocador.write(buffer, CABECALHO, pacote.getLength() - CABECALHO);
+                    esperado++;
+                    // Deriva: reserva cheia demais tira 1 frame; vazia repete 1.
+                    int naFila;
+                    synchronized (trava) { naFila = fila.size(); }
+                    if (naFila > ALVO_PACOTES + 3 && pcm.length > 8) {
+                        tocador.write(pcm, 4, pcm.length - 4);
+                    } else if (naFila < ALVO_PACOTES - 2 && pcm.length >= 4) {
+                        tocador.write(pcm, 0, 4);
+                        tocador.write(pcm, 0, pcm.length);
+                    } else {
+                        tocador.write(pcm, 0, pcm.length);
+                    }
                 }
             } catch (Exception ignored) {
             } finally {
                 ouvindo = false;
-                if (socketOuvir != null) socketOuvir.close();
+                bufferMs = 0;
                 if (tocador != null) {
                     try { tocador.stop(); } catch (Exception ignored) { }
                     tocador.release();
                 }
             }
-        }, "ouvir-pc");
-        threadOuvir.start();
+        }, "ouvir-toca").start();
+    }
+
+    private static byte[] atenuar(byte[] pcm) {
+        byte[] copia = pcm.clone();
+        for (int i = 0; i + 1 < copia.length; i += 2) {
+            int amostra = (short) ((copia[i] & 0xFF) | (copia[i + 1] << 8));
+            amostra = amostra * 6 / 10;
+            copia[i] = (byte) (amostra & 0xFF);
+            copia[i + 1] = (byte) ((amostra >> 8) & 0xFF);
+        }
+        return copia;
     }
 
     // ---------- celular -> PC (microfone) ----------
