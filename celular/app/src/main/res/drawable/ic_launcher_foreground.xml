@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- ondas de som: tres barras arredondadas, esmeralda -> azul -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M34,44 a5,5 0 0 1 10,0 v20 a5,5 0 0 1 -10,0 z"/>
+    <path
+        android:fillColor="#22C3AA"
+        android:pathData="M49,34 a5,5 0 0 1 10,0 v40 a5,5 0 0 1 -10,0 z"/>
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M64,44 a5,5 0 0 1 10,0 v20 a5,5 0 0 1 -10,0 z"/>
+</vector>

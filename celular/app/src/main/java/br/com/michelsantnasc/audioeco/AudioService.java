@@ -53,6 +53,8 @@ public class AudioService extends Service {
     // Qualidade pedida ao PC: alta (estereo, atraso baixo), media (mono,
     // metade da rede) ou baixa (mono leve, reserva maior, atrasa mais).
     public static volatile String qualidade = "alta";
+    public static volatile float nivel = 0f;   // forca do som agora (0 a 1)
+    public static volatile float volume = 1f;  // volume escolhido na tela
     private static volatile int taxaAtual = 48000;
     private static volatile int canaisAtual = 2;
 
@@ -216,6 +218,7 @@ public class AudioService extends Service {
                     int canais = buffer[12] & 0xFF;
                     byte[] pcm = Arrays.copyOfRange(buffer, CABECALHO, tam);
                     pacotesRecebidos++;
+                    nivel = nivel * 0.6f + medirNivel(pcm) * 0.4f;
                     synchronized (trava) {
                         if (taxa != taxaAtual || canais != canaisAtual) {
                             taxaAtual = taxa;
@@ -293,6 +296,7 @@ public class AudioService extends Service {
                     // Deriva: reserva cheia demais tira 1 frame; vazia repete 1.
                     int naFila;
                     synchronized (trava) { naFila = fila.size(); }
+                    tocador.setVolume(volume, volume);
                     int frameBytes = canaisAtual * 2;
                     if (naFila > alvoPacotes() + 3 && pcm.length > frameBytes * 2) {
                         tocador.write(pcm, frameBytes, pcm.length - frameBytes);
@@ -333,6 +337,19 @@ public class AudioService extends Service {
                 .setBufferSizeInBytes(Math.max(minimo, taxa / 100 * canais * 2 * 4))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
+    }
+
+    private static float medirNivel(byte[] pcm) {
+        long soma = 0;
+        int amostras = 0;
+        for (int i = 0; i + 1 < pcm.length; i += 8) {
+            int amostra = (short) ((pcm[i] & 0xFF) | (pcm[i + 1] << 8));
+            soma += (long) amostra * amostra;
+            amostras++;
+        }
+        if (amostras == 0) return 0f;
+        double rms = Math.sqrt((double) soma / amostras) / 32768.0;
+        return (float) Math.min(1.0, rms * 2.2);
     }
 
     private static byte[] atenuar(byte[] pcm) {

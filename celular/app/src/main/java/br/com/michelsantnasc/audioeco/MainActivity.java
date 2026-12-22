@@ -5,71 +5,159 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
-/** Uma tela so, sem enfeite: estado + dois botoes. */
+/**
+ * Audio Eco: uma tela so, escura e simples.
+ * Botao redondo grande (ouvir/parar), nome do PC, barrinha do som,
+ * volume e qualidade. Sem microfone: ficou so o audio do PC.
+ */
 public class MainActivity extends Activity {
 
+    private static final int FUNDO = Color.rgb(11, 18, 32);        // slate quase preto
+    private static final int CARTAO = Color.rgb(21, 32, 54);
+    private static final int TEXTO = Color.rgb(241, 245, 249);
+    private static final int TEXTO_FRACO = Color.rgb(148, 163, 184);
+    private static final int ESMERALDA = Color.rgb(16, 185, 129);
+    private static final int AZUL = Color.rgb(37, 99, 235);
+    private static final int AMBAR = Color.rgb(245, 158, 11);
+
     private TextView estado;
-    private Button botaoOuvir;
-    private Button botaoMic;
+    private TextView detalhe;
+    private Button botaoPrincipal;
+    private View barraSom;
+    private View trilhoSom;
     private final Button[] botoesQualidade = new Button[3];
     private static final String[] QUALIDADES = {"alta", "media", "baixa"};
     private static final String[] ROTULOS = {"Alta", "Media", "Baixa"};
     private final Handler relogio = new Handler(Looper.getMainLooper());
+    private float densidade;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        densidade = getResources().getDisplayMetrics().density;
+        int margem = dp(24);
 
         LinearLayout tela = new LinearLayout(this);
         tela.setOrientation(LinearLayout.VERTICAL);
-        tela.setGravity(Gravity.CENTER);
-        int margem = (int) (24 * getResources().getDisplayMetrics().density);
+        tela.setGravity(Gravity.CENTER_HORIZONTAL);
+        tela.setBackgroundColor(FUNDO);
         tela.setPadding(margem, margem, margem, margem);
 
         TextView titulo = new TextView(this);
         titulo.setText("Audio Eco");
-        titulo.setTextSize(32);
+        titulo.setTextSize(34);
+        titulo.setTypeface(Typeface.DEFAULT_BOLD);
+        titulo.setTextColor(TEXTO);
         titulo.setGravity(Gravity.CENTER);
         tela.addView(titulo);
 
+        TextView subtitulo = new TextView(this);
+        subtitulo.setText("o som do PC no seu celular");
+        subtitulo.setTextSize(15);
+        subtitulo.setTextColor(TEXTO_FRACO);
+        subtitulo.setGravity(Gravity.CENTER);
+        subtitulo.setPadding(0, dp(4), 0, dp(28));
+        tela.addView(subtitulo);
+
         estado = new TextView(this);
         estado.setText("Procurando o PC na Wi-Fi...");
-        estado.setTextSize(16);
+        estado.setTextSize(18);
+        estado.setTextColor(TEXTO);
         estado.setGravity(Gravity.CENTER);
-        estado.setPadding(0, margem, 0, margem);
         tela.addView(estado);
 
-        botaoOuvir = new Button(this);
-        botaoOuvir.setTextSize(20);
-        botaoOuvir.setOnClickListener(v -> alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo));
-        tela.addView(botaoOuvir);
+        // Barrinha que mexe com o som.
+        FrameLayout caixaBarra = new FrameLayout(this);
+        LinearLayout.LayoutParams caixaParams =
+                new LinearLayout.LayoutParams(dp(260), dp(10));
+        caixaParams.topMargin = dp(16);
+        caixaParams.bottomMargin = dp(28);
+        caixaBarra.setLayoutParams(caixaParams);
+        trilhoSom = new View(this);
+        trilhoSom.setBackground(arredondado(CARTAO, dp(6)));
+        trilhoSom.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(10)));
+        caixaBarra.addView(trilhoSom);
+        barraSom = new View(this);
+        barraSom.setBackground(arredondado(ESMERALDA, dp(6)));
+        FrameLayout.LayoutParams barraParams =
+                new FrameLayout.LayoutParams(0, dp(10));
+        barraParams.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+        barraSom.setLayoutParams(barraParams);
+        caixaBarra.addView(barraSom);
+        tela.addView(caixaBarra);
 
-        botaoMic = new Button(this);
-        botaoMic.setTextSize(20);
-        botaoMic.setOnClickListener(v -> {
-            if (!AudioService.micLigado
-                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                            != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
-                return;
+        botaoPrincipal = new Button(this);
+        botaoPrincipal.setTextSize(44);
+        botaoPrincipal.setTextColor(Color.WHITE);
+        LinearLayout.LayoutParams botaoParams =
+                new LinearLayout.LayoutParams(dp(132), dp(132));
+        botaoParams.bottomMargin = dp(10);
+        botaoPrincipal.setLayoutParams(botaoParams);
+        botaoPrincipal.setOnClickListener(
+                v -> alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo));
+        tela.addView(botaoPrincipal);
+
+        detalhe = new TextView(this);
+        detalhe.setTextSize(14);
+        detalhe.setTextColor(TEXTO_FRACO);
+        detalhe.setGravity(Gravity.CENTER);
+        detalhe.setPadding(0, dp(6), 0, dp(24));
+        tela.addView(detalhe);
+
+        TextView rotuloVolume = new TextView(this);
+        rotuloVolume.setText("Volume");
+        rotuloVolume.setTextColor(TEXTO_FRACO);
+        rotuloVolume.setGravity(Gravity.CENTER);
+        tela.addView(rotuloVolume);
+
+        SeekBar volume = new SeekBar(this);
+        volume.setMax(100);
+        int volumeSalvo = getSharedPreferences("audioeco", MODE_PRIVATE)
+                .getInt("volume", 100);
+        volume.setProgress(volumeSalvo);
+        AudioService.volume = volumeSalvo / 100f;
+        LinearLayout.LayoutParams volumeParams =
+                new LinearLayout.LayoutParams(dp(260), LinearLayout.LayoutParams.WRAP_CONTENT);
+        volumeParams.bottomMargin = dp(20);
+        volume.setLayoutParams(volumeParams);
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar barra, int progresso, boolean doUsuario) {
+                AudioService.volume = progresso / 100f;
+                if (doUsuario) {
+                    getSharedPreferences("audioeco", MODE_PRIVATE)
+                            .edit().putInt("volume", progresso).apply();
+                }
             }
-            alternar(AudioService.ACAO_MIC, !AudioService.micLigado);
+
+            @Override
+            public void onStartTrackingTouch(SeekBar barra) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar barra) { }
         });
-        tela.addView(botaoMic);
+        tela.addView(volume);
 
         TextView rotuloQualidade = new TextView(this);
-        rotuloQualidade.setText("Qualidade do som (se falhar, diminui):");
+        rotuloQualidade.setText("Qualidade (se falhar, diminui)");
+        rotuloQualidade.setTextColor(TEXTO_FRACO);
         rotuloQualidade.setGravity(Gravity.CENTER);
-        rotuloQualidade.setPadding(0, margem, 0, margem / 2);
+        rotuloQualidade.setPadding(0, 0, 0, dp(10));
         tela.addView(rotuloQualidade);
 
         LinearLayout linhaQualidade = new LinearLayout(this);
@@ -81,6 +169,12 @@ public class MainActivity extends Activity {
             final String q = QUALIDADES[i];
             botoesQualidade[i] = new Button(this);
             botoesQualidade[i].setText(ROTULOS[i]);
+            botoesQualidade[i].setTextSize(16);
+            LinearLayout.LayoutParams p =
+                    new LinearLayout.LayoutParams(dp(92), dp(48));
+            p.leftMargin = dp(5);
+            p.rightMargin = dp(5);
+            botoesQualidade[i].setLayoutParams(p);
             botoesQualidade[i].setOnClickListener(v -> {
                 AudioService.qualidade = q;
                 getSharedPreferences("audioeco", MODE_PRIVATE)
@@ -93,8 +187,9 @@ public class MainActivity extends Activity {
 
         TextView dica = new TextView(this);
         dica.setText("Use fone para nao dar eco.\nO programinha do PC precisa estar aberto.");
+        dica.setTextColor(TEXTO_FRACO);
         dica.setGravity(Gravity.CENTER);
-        dica.setPadding(0, margem, 0, 0);
+        dica.setPadding(0, dp(26), 0, 0);
         tela.addView(dica);
 
         setContentView(tela);
@@ -107,6 +202,24 @@ public class MainActivity extends Activity {
         // Abriu o app: ja procura o PC.
         alternar(AudioService.ACAO_OUVIR, AudioService.ouvindo);
         atualizarTela();
+    }
+
+    private int dp(int valor) {
+        return (int) (valor * densidade);
+    }
+
+    private GradientDrawable arredondado(int cor, int raio) {
+        GradientDrawable desenho = new GradientDrawable();
+        desenho.setColor(cor);
+        desenho.setCornerRadius(raio);
+        return desenho;
+    }
+
+    private GradientDrawable circulo(int cor) {
+        GradientDrawable desenho = new GradientDrawable();
+        desenho.setShape(GradientDrawable.OVAL);
+        desenho.setColor(cor);
+        return desenho;
     }
 
     private void alternar(String acao, boolean ligar) {
@@ -125,7 +238,7 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             atualizarTela();
-            relogio.postDelayed(this, 1000);
+            relogio.postDelayed(this, 150);
         }
     };
 
@@ -142,25 +255,28 @@ public class MainActivity extends Activity {
     }
 
     private void atualizarTela() {
-        if (AudioService.nomePc.isEmpty()) {
-            estado.setText("Procurando o PC na Wi-Fi...");
-        } else {
-            estado.setText("Conectado: " + AudioService.nomePc
-                    + "\nRecebidos: " + AudioService.pacotesRecebidos
-                    + "  |  Perdidos: " + AudioService.pacotesPerdidos
-                    + "\nReserva: " + AudioService.bufferMs + " ms"
-                    + "  |  Qualidade: " + AudioService.qualidade);
+        boolean conectado = !AudioService.nomePc.isEmpty();
+        estado.setText(conectado
+                ? "Conectado: " + AudioService.nomePc
+                : "Procurando o PC na Wi-Fi...");
+        botaoPrincipal.setText(AudioService.ouvindo ? "❚❚" : "▶");
+        botaoPrincipal.setBackground(circulo(AudioService.ouvindo ? ESMERALDA : AZUL));
+        detalhe.setText(AudioService.ouvindo
+                ? "Tocando  •  perdidos: " + AudioService.pacotesPerdidos
+                        + "  •  reserva: " + AudioService.bufferMs + " ms"
+                : "Toque para ouvir o PC");
+        int largura = (int) (dp(260) * Math.min(1f, AudioService.nivel));
+        FrameLayout.LayoutParams p =
+                (FrameLayout.LayoutParams) barraSom.getLayoutParams();
+        if (p.width != largura) {
+            p.width = largura;
+            barraSom.setLayoutParams(p);
         }
-        botaoOuvir.setText(AudioService.ouvindo ? "Ouvir o PC: LIGADO" : "Ouvir o PC");
-        botaoOuvir.setBackgroundColor(AudioService.ouvindo ? Color.rgb(16, 185, 129) : Color.LTGRAY);
-        botaoMic.setText(AudioService.micLigado ? "Microfone: LIGADO" : "Microfone");
-        botaoMic.setBackgroundColor(AudioService.micLigado ? Color.rgb(37, 99, 235) : Color.LTGRAY);
         for (int i = 0; i < QUALIDADES.length; i++) {
-            if (botoesQualidade[i] != null) {
-                botoesQualidade[i].setBackgroundColor(
-                        QUALIDADES[i].equals(AudioService.qualidade)
-                                ? Color.rgb(245, 158, 11) : Color.LTGRAY);
-            }
+            boolean escolhida = QUALIDADES[i].equals(AudioService.qualidade);
+            botoesQualidade[i].setBackground(arredondado(
+                    escolhida ? AMBAR : CARTAO, dp(24)));
+            botoesQualidade[i].setTextColor(escolhida ? FUNDO : TEXTO);
         }
     }
 }
