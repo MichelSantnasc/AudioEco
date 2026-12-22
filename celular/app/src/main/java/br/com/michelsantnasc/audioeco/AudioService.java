@@ -5,12 +5,6 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.widget.RemoteViews;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
@@ -93,7 +87,7 @@ public class AudioService extends Service {
     private Thread threadMic;
     private DatagramSocket socketDescoberta;
     private WifiManager.WifiLock travaWifi;
-    private final float[] historicoNivel = new float[40]; // onda da notificacao
+    public static final float[] historicoNivel = new float[40]; // onda da tela
     private long maiorSequenciaRecebida = -1;
     private DatagramSocket socketOuvir;
 
@@ -498,7 +492,6 @@ public class AudioService extends Service {
     // Barrinhas da notificacao dancando conforme o som (tipo equalizador).
     private void iniciarOndaNotificacao() {
         new Thread(() -> {
-            int passo = 0;
             while (ativo) {
                 try {
                     Thread.sleep(120);
@@ -509,40 +502,10 @@ public class AudioService extends Service {
                         historicoNivel.length - 1);
                 historicoNivel[historicoNivel.length - 1] = ouvindo ? nivel : 0f;
                 if (!ouvindo) nivel *= 0.8f;
-                passo++;
-                if (ouvindo && passo % 2 == 0) { // atualiza ~4x por segundo
-                    try {
-                        getSystemService(NotificationManager.class)
-                                .notify(1, criarNotificacao());
-                    } catch (Exception ignored) {
-                    }
-                }
             }
         }, "onda-notificacao").start();
     }
 
-    private Bitmap desenharOnda() {
-        int largura = 600;
-        int altura = 90;
-        Bitmap bitmap = Bitmap.createBitmap(largura, altura, Bitmap.Config.ARGB_8888);
-        Canvas tela = new Canvas(bitmap);
-        Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
-        int barras = historicoNivel.length;
-        float passo = (float) largura / barras;
-        for (int i = 0; i < barras; i++) {
-            float forca = Math.min(1f, historicoNivel[i] * 1.6f);
-            float h = Math.max(6f, forca * (altura - 8));
-            float x = i * passo + 2;
-            float fracao = (float) i / (barras - 1);
-            int r = (int) (16 + (37 - 16) * fracao);
-            int g = (int) (185 + (99 - 185) * fracao);
-            int b = (int) (129 + (235 - 129) * fracao);
-            pincel.setColor(Color.rgb(r, g, b));
-            tela.drawRoundRect(new RectF(x, (altura - h) / 2, x + passo - 4,
-                    (altura + h) / 2), 5, 5, pincel);
-        }
-        return bitmap;
-    }
 
     private Notification criarNotificacao() {
         String canalId = "audio_eco";
@@ -560,16 +523,11 @@ public class AudioService extends Service {
 
         String texto = nomePc.isEmpty() ? "Procurando o PC na Wi-Fi..."
                 : "Conectado: " + nomePc;
-        RemoteViews visao = new RemoteViews(getPackageName(), R.layout.notificacao);
-        visao.setTextViewText(R.id.notif_texto, texto);
-        visao.setImageViewBitmap(R.id.notif_onda, desenharOnda());
         return new Notification.Builder(this, canalId)
                 .setContentTitle("Audio Eco")
                 .setContentText(texto)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentIntent(abrirPendente)
-                .setCustomContentView(visao)
-                .setStyle(new Notification.DecoratedCustomViewStyle())
                 .addAction(new Notification.Action.Builder(
                         null, "Parar", pararPendente).build())
                 .setOngoing(true)

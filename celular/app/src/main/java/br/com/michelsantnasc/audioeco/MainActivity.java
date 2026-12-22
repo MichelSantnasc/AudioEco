@@ -4,7 +4,11 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -37,8 +41,7 @@ public class MainActivity extends Activity {
     private TextView estado;
     private TextView detalhe;
     private Button botaoPrincipal;
-    private View barraSom;
-    private View trilhoSom;
+    private OndaView onda;
     private final Button[] botoesQualidade = new Button[4];
     private static final String[] QUALIDADES = {"auto", "alta", "media", "baixa"};
     private static final String[] ROTULOS = {"Auto", "Alta", "Media", "Baixa"};
@@ -80,26 +83,14 @@ public class MainActivity extends Activity {
         estado.setGravity(Gravity.CENTER);
         tela.addView(estado);
 
-        // Barrinha que mexe com o som.
-        FrameLayout caixaBarra = new FrameLayout(this);
-        LinearLayout.LayoutParams caixaParams =
-                new LinearLayout.LayoutParams(dp(260), dp(10));
-        caixaParams.topMargin = dp(16);
-        caixaParams.bottomMargin = dp(28);
-        caixaBarra.setLayoutParams(caixaParams);
-        trilhoSom = new View(this);
-        trilhoSom.setBackground(arredondado(CARTAO, dp(6)));
-        trilhoSom.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, dp(10)));
-        caixaBarra.addView(trilhoSom);
-        barraSom = new View(this);
-        barraSom.setBackground(arredondado(ESMERALDA, dp(6)));
-        FrameLayout.LayoutParams barraParams =
-                new FrameLayout.LayoutParams(0, dp(10));
-        barraParams.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
-        barraSom.setLayoutParams(barraParams);
-        caixaBarra.addView(barraSom);
-        tela.addView(caixaBarra);
+        // Onda do som: barrinhas verticais dancando conforme a musica.
+        onda = new OndaView(this);
+        LinearLayout.LayoutParams ondaParams =
+                new LinearLayout.LayoutParams(dp(300), dp(72));
+        ondaParams.topMargin = dp(10);
+        ondaParams.bottomMargin = dp(22);
+        onda.setLayoutParams(ondaParams);
+        tela.addView(onda);
 
         botaoPrincipal = new Button(this);
         botaoPrincipal.setTextSize(44);
@@ -238,7 +229,7 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             atualizarTela();
-            relogio.postDelayed(this, 150);
+            relogio.postDelayed(this, 100);
         }
     };
 
@@ -266,18 +257,44 @@ public class MainActivity extends Activity {
                         + "  •  perdidos: " + AudioService.pacotesPerdidos
                         + "  •  reserva: " + AudioService.bufferMs + " ms"
                 : "Toque para ouvir o PC");
-        int largura = (int) (dp(260) * Math.min(1f, AudioService.nivel));
-        FrameLayout.LayoutParams p =
-                (FrameLayout.LayoutParams) barraSom.getLayoutParams();
-        if (p.width != largura) {
-            p.width = largura;
-            barraSom.setLayoutParams(p);
-        }
+        onda.invalidate();
         for (int i = 0; i < QUALIDADES.length; i++) {
             boolean escolhida = QUALIDADES[i].equals(AudioService.qualidade);
             botoesQualidade[i].setBackground(arredondado(
                     escolhida ? AMBAR : CARTAO, dp(24)));
             botoesQualidade[i].setTextColor(escolhida ? FUNDO : TEXTO);
+        }
+    }
+
+    /** Barrinhas verticais verde->azul, altura conforme a forca do som. */
+    private class OndaView extends View {
+        private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        OndaView(Context contexto) {
+            super(contexto);
+        }
+
+        @Override
+        protected void onDraw(Canvas tela) {
+            super.onDraw(tela);
+            float[] historico = AudioService.historicoNivel;
+            int barras = historico.length;
+            float passo = (float) getWidth() / barras;
+            float alturaMax = getHeight() - dp(6);
+            for (int i = 0; i < barras; i++) {
+                float forca = Math.min(1f, historico[i] * 1.7f);
+                float h = Math.max(dp(4), forca * alturaMax);
+                float x = i * passo + dp(1);
+                float fracao = (float) i / (barras - 1);
+                int r = (int) (16 + (37 - 16) * fracao);
+                int g = (int) (185 + (99 - 185) * fracao);
+                int b = (int) (129 + (235 - 129) * fracao);
+                pincel.setColor(AudioService.ouvindo
+                        ? Color.rgb(r, g, b) : CARTAO);
+                tela.drawRoundRect(new RectF(x, (getHeight() - h) / 2,
+                        x + passo - dp(2), (getHeight() + h) / 2),
+                        dp(3), dp(3), pincel);
+            }
         }
     }
 }
