@@ -86,25 +86,29 @@ public class MainActivity extends Activity {
         estado.setGravity(Gravity.CENTER);
         tela.addView(estado);
 
-        // Onda do som: barrinhas verticais dancando conforme a musica.
+        // Anel de particulas flutuando ao redor do botao play/pause.
+        FrameLayout caixaBotao = new FrameLayout(this);
+        LinearLayout.LayoutParams caixaParams =
+                new LinearLayout.LayoutParams(dp(280), dp(280));
+        caixaParams.topMargin = dp(6);
+        caixaBotao.setLayoutParams(caixaParams);
         onda = new OndaView(this);
-        LinearLayout.LayoutParams ondaParams =
-                new LinearLayout.LayoutParams(dp(300), dp(72));
-        ondaParams.topMargin = dp(10);
-        ondaParams.bottomMargin = dp(22);
-        onda.setLayoutParams(ondaParams);
-        tela.addView(onda);
+        onda.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        caixaBotao.addView(onda);
 
         botaoPrincipal = new Button(this);
         botaoPrincipal.setTextSize(44);
         botaoPrincipal.setTextColor(Color.WHITE);
-        LinearLayout.LayoutParams botaoParams =
-                new LinearLayout.LayoutParams(dp(132), dp(132));
-        botaoParams.bottomMargin = dp(10);
+        FrameLayout.LayoutParams botaoParams =
+                new FrameLayout.LayoutParams(dp(132), dp(132));
+        botaoParams.gravity = Gravity.CENTER;
         botaoPrincipal.setLayoutParams(botaoParams);
         botaoPrincipal.setOnClickListener(
                 v -> alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo));
-        tela.addView(botaoPrincipal);
+        caixaBotao.addView(botaoPrincipal);
+        tela.addView(caixaBotao);
 
         detalhe = new TextView(this);
         detalhe.setTextSize(14);
@@ -269,56 +273,56 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Onda flutuando: forma preenchida e suave, verde->azul. */
+    /** Anel de particulas flutuando ao redor do botao, reagindo ao som. */
     private class OndaView extends View {
         private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path caminho = new Path();
+        private final java.util.Random aleatorio = new java.util.Random(42);
+        private final float[] anguloBase = new float[900];
+        private final float[] desvio = new float[900];
+        private final float[] tamanho = new float[900];
+        private final float[] velocidade = new float[900];
 
         OndaView(Context contexto) {
             super(contexto);
+            for (int i = 0; i < anguloBase.length; i++) {
+                anguloBase[i] = (float) (aleatorio.nextDouble() * Math.PI * 2);
+                desvio[i] = (float) aleatorio.nextGaussian();
+                tamanho[i] = 0.8f + aleatorio.nextFloat() * 2.2f;
+                velocidade[i] = 0.5f + aleatorio.nextFloat();
+            }
         }
 
         @Override
         protected void onDraw(Canvas tela) {
             super.onDraw(tela);
+            float centroX = getWidth() / 2f;
+            float centroY = getHeight() / 2f;
+            float raioBase = dp(86);
+            float tempo = System.currentTimeMillis() / 1000f;
             float[] historico = AudioService.historicoNivel;
-            int pontos = historico.length;
-            float largura = getWidth();
-            float centro = getHeight() / 2f;
-            float amplitudeMax = getHeight() / 2f - dp(4);
-            float[] amplitudes = new float[pontos];
-            for (int i = 0; i < pontos; i++) {
-                float antes = historico[Math.max(0, i - 1)];
-                float depois = historico[Math.min(pontos - 1, i + 1)];
-                float suave = (antes + historico[i] * 2 + depois) / 4f;
-                amplitudes[i] = Math.max(dp(2),
-                        Math.min(1f, suave * 1.7f) * amplitudeMax);
+            boolean tocando = AudioService.ouvindo;
+            for (int i = 0; i < anguloBase.length; i++) {
+                float angulo = anguloBase[i] + tempo * 0.05f * velocidade[i];
+                int indice = (int) (((angulo % (Math.PI * 2)) + Math.PI * 2)
+                        / (Math.PI * 2) * historico.length) % historico.length;
+                float forca = tocando
+                        ? Math.min(1f, historico[indice] * 1.8f) : 0f;
+                float espalha = dp(4) + forca * dp(26);
+                float raio = raioBase + desvio[i] * espalha
+                        + (float) Math.sin(tempo * velocidade[i] + i) * dp(2);
+                float x = centroX + (float) Math.cos(angulo) * raio;
+                float y = centroY + (float) Math.sin(angulo) * raio;
+                float fracao = (float) ((angulo % (Math.PI * 2)) / (Math.PI * 2));
+                int r = (int) (16 + (37 - 16) * fracao);
+                int g = (int) (185 + (99 - 185) * fracao);
+                int b = (int) (129 + (235 - 129) * fracao);
+                int alfa = tocando
+                        ? (int) (50 + 205 * Math.min(1f, 0.25f + forca))
+                        : 45;
+                pincel.setColor(Color.argb(alfa, r, g, b));
+                tela.drawCircle(x, y, dp(1) * tamanho[i] * (0.7f + forca * 0.8f),
+                        pincel);
             }
-            caminho.reset();
-            caminho.moveTo(0, centro - amplitudes[0]);
-            for (int i = 1; i < pontos; i++) {
-                float x = largura * i / (pontos - 1);
-                float xAntes = largura * (i - 1) / (pontos - 1);
-                caminho.quadTo(xAntes, centro - amplitudes[i - 1],
-                        (xAntes + x) / 2, centro - (amplitudes[i - 1] + amplitudes[i]) / 2);
-            }
-            caminho.lineTo(largura, centro - amplitudes[pontos - 1]);
-            for (int i = pontos - 1; i >= 1; i--) {
-                float x = largura * i / (pontos - 1);
-                float xAntes = largura * (i - 1) / (pontos - 1);
-                caminho.quadTo(x, centro + amplitudes[i],
-                        (xAntes + x) / 2, centro + (amplitudes[i - 1] + amplitudes[i]) / 2);
-            }
-            caminho.lineTo(0, centro + amplitudes[0]);
-            caminho.close();
-            if (AudioService.ouvindo) {
-                pincel.setShader(new LinearGradient(0, 0, largura, 0,
-                        ESMERALDA, AZUL, Shader.TileMode.CLAMP));
-            } else {
-                pincel.setShader(null);
-                pincel.setColor(CARTAO);
-            }
-            tela.drawPath(caminho, pincel);
         }
     }
 }
