@@ -296,7 +296,7 @@ public class AudioService extends Service {
                     // Deriva: reserva cheia demais tira 1 frame; vazia repete 1.
                     int naFila;
                     synchronized (trava) { naFila = fila.size(); }
-                    tocador.setVolume(volume, volume);
+                    tocador.setVolume(volume);
                     int frameBytes = canaisAtual * 2;
                     if (naFila > alvoPacotes() + 3 && pcm.length > frameBytes * 2) {
                         tocador.write(pcm, frameBytes, pcm.length - frameBytes);
