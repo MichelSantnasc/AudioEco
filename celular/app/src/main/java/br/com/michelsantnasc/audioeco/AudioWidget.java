@@ -47,6 +47,10 @@ public class AudioWidget extends AppWidgetProvider {
 
         visao.setOnClickPendingIntent(R.id.widget_raiz, pendente);
         visao.setOnClickPendingIntent(R.id.widget_estado, pendente);
+        Intent abrir = new Intent(contexto, MainActivity.class);
+        visao.setOnClickPendingIntent(R.id.widget_bateria,
+                PendingIntent.getActivity(contexto, 9, abrir,
+                        PendingIntent.FLAG_IMMUTABLE));
         return visao;
     }
 

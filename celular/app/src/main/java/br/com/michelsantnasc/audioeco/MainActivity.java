@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private TextView detalhe;
     private Button botaoPrincipal;
     private View barraSom;
+    private Button botaoBluetooth;
     private final Button[] botoesQualidade = new Button[4];
     private static final String[] QUALIDADES = {"auto", "alta", "media", "baixa"};
     private static final String[] ROTULOS = {"Auto", "Alta", "Media", "Baixa"};
@@ -197,6 +198,18 @@ public class MainActivity extends Activity {
         dica.setPadding(0, dp(26), 0, 0);
         tela.addView(dica);
 
+        botaoBluetooth = new Button(this);
+        botaoBluetooth.setText("🎧 Permitir Bluetooth (bateria do fone)");
+        botaoBluetooth.setTextColor(TEXTO);
+        botaoBluetooth.setBackground(arredondado(CARTAO, dp(14)));
+        LinearLayout.LayoutParams bluetoothParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, dp(48));
+        bluetoothParams.topMargin = dp(18);
+        botaoBluetooth.setLayoutParams(bluetoothParams);
+        botaoBluetooth.setOnClickListener(v -> pedirBluetooth());
+        tela.addView(botaoBluetooth);
+
         setContentView(tela);
 
         if (Build.VERSION.SDK_INT >= 33
@@ -260,7 +273,35 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    private boolean bluetoothPermitido() {
+        return android.os.Build.VERSION.SDK_INT < 31
+                || checkSelfPermission("android.permission.BLUETOOTH_CONNECT")
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void pedirBluetooth() {
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("audioeco", MODE_PRIVATE);
+        if (prefs.getBoolean("pediuBluetooth", false)
+                && !shouldShowRequestPermissionRationale(
+                        "android.permission.BLUETOOTH_CONNECT")) {
+            // Sistema nao mostra mais o pedido: abre as configuracoes do app.
+            Intent ajustes = new Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(ajustes);
+            return;
+        }
+        prefs.edit().putBoolean("pediuBluetooth", true).apply();
+        requestPermissions(
+                new String[] {"android.permission.BLUETOOTH_CONNECT"}, 8);
+    }
+
     private void atualizarTela() {
+        if (botaoBluetooth != null) {
+            botaoBluetooth.setVisibility(
+                    bluetoothPermitido() ? View.GONE : View.VISIBLE);
+        }
         boolean conectado = !AudioService.nomePc.isEmpty();
         estado.setText(conectado
                 ? "Conectado: " + AudioService.nomePc
