@@ -165,7 +165,7 @@ public class AudioService extends Service {
                 long ultimoHello = 0;
                 while (ativo) {
                     long agora = System.currentTimeMillis();
-                    if (agora - ultimoHello > 2000) {
+                    if (ouvindo && agora - ultimoHello > 2000) {
                         ultimoHello = agora;
                         try {
                             byte[] hello = ("AUDIO_PC_HELLO qualidade=" + qualidadeEfetiva)
@@ -528,7 +528,8 @@ public class AudioService extends Service {
         PendingIntent pararPendente = PendingIntent.getService(
                 this, 1, parar, PendingIntent.FLAG_IMMUTABLE);
 
-        String texto = nomePc.isEmpty() ? "Procurando o PC na Wi-Fi..."
+        String texto = !ouvindo ? "Pausado"
+                : nomePc.isEmpty() ? "Procurando o PC na Wi-Fi..."
                 : "Conectado: " + nomePc;
         return new Notification.Builder(this, canalId)
                 .setContentTitle("Audio Eco")
