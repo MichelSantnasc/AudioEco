@@ -41,6 +41,7 @@ public class AudioService extends Service {
     public static final String ACAO_OUVIR = "ouvir";
     public static final String ACAO_MIC = "mic";
     public static final String ACAO_PARAR = "parar";
+    public static final String ACAO_ALTERNAR = "alternar"; // widget
     public static final String EXTRA_LIGAR = "ligar";
 
     // Estado lido pela tela (simples de proposito, uso pessoal).
@@ -87,7 +88,8 @@ public class AudioService extends Service {
     private Thread threadMic;
     private DatagramSocket socketDescoberta;
     private WifiManager.WifiLock travaWifi;
-    public static final float[] historicoNivel = new float[40]; // onda da tela
+    private int passosOnda;
+    public static final float[] historicoNivel = new float[40]; // onda do widget
     private long maiorSequenciaRecebida = -1;
     private DatagramSocket socketOuvir;
 
@@ -118,11 +120,16 @@ public class AudioService extends Service {
             if (ligar && !ouvindo) iniciarOuvir();
             if (!ligar) ouvindo = false;
         }
+        if (ACAO_ALTERNAR.equals(acao)) {
+            if (ouvindo) ouvindo = false;
+            else iniciarOuvir();
+        }
         if (ACAO_MIC.equals(acao)) {
             if (ligar && !micLigado) iniciarMic();
             if (!ligar) micLigado = false;
         }
         mostrarNotificacao();
+        AudioWidget.atualizar(this);
         return START_STICKY;
     }
 
@@ -182,6 +189,7 @@ public class AudioService extends Service {
                             if (!nome.equals(nomePc)) {
                                 nomePc = nome;
                                 mostrarNotificacao(); // texto acompanha a conexao
+                                AudioWidget.atualizar(AudioService.this);
                             }
                         }
                     } catch (Exception ignored) {
@@ -502,6 +510,9 @@ public class AudioService extends Service {
                         historicoNivel.length - 1);
                 historicoNivel[historicoNivel.length - 1] = ouvindo ? nivel : 0f;
                 if (!ouvindo) nivel *= 0.8f;
+                if (ouvindo && ++passosOnda % 8 == 0) {
+                    AudioWidget.atualizar(AudioService.this);
+                }
             }
         }, "onda-notificacao").start();
     }

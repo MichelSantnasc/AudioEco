@@ -4,14 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.Context;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.Shader;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -44,7 +37,7 @@ public class MainActivity extends Activity {
     private TextView estado;
     private TextView detalhe;
     private Button botaoPrincipal;
-    private OndaView onda;
+    private View barraSom;
     private final Button[] botoesQualidade = new Button[4];
     private static final String[] QUALIDADES = {"auto", "alta", "media", "baixa"};
     private static final String[] ROTULOS = {"Auto", "Alta", "Media", "Baixa"};
@@ -86,29 +79,37 @@ public class MainActivity extends Activity {
         estado.setGravity(Gravity.CENTER);
         tela.addView(estado);
 
-        // Anel de particulas flutuando ao redor do botao play/pause.
-        FrameLayout caixaBotao = new FrameLayout(this);
+        // Barrinha verde que mexe com o som.
+        FrameLayout caixaBarra = new FrameLayout(this);
         LinearLayout.LayoutParams caixaParams =
-                new LinearLayout.LayoutParams(dp(280), dp(280));
-        caixaParams.topMargin = dp(6);
-        caixaBotao.setLayoutParams(caixaParams);
-        onda = new OndaView(this);
-        onda.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
-        caixaBotao.addView(onda);
+                new LinearLayout.LayoutParams(dp(260), dp(10));
+        caixaParams.topMargin = dp(16);
+        caixaParams.bottomMargin = dp(28);
+        caixaBarra.setLayoutParams(caixaParams);
+        View trilho = new View(this);
+        trilho.setBackground(arredondado(CARTAO, dp(6)));
+        trilho.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(10)));
+        caixaBarra.addView(trilho);
+        barraSom = new View(this);
+        barraSom.setBackground(arredondado(ESMERALDA, dp(6)));
+        FrameLayout.LayoutParams barraParams =
+                new FrameLayout.LayoutParams(0, dp(10));
+        barraParams.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+        barraSom.setLayoutParams(barraParams);
+        caixaBarra.addView(barraSom);
+        tela.addView(caixaBarra);
 
         botaoPrincipal = new Button(this);
         botaoPrincipal.setTextSize(44);
         botaoPrincipal.setTextColor(Color.WHITE);
-        FrameLayout.LayoutParams botaoParams =
-                new FrameLayout.LayoutParams(dp(132), dp(132));
-        botaoParams.gravity = Gravity.CENTER;
+        LinearLayout.LayoutParams botaoParams =
+                new LinearLayout.LayoutParams(dp(132), dp(132));
+        botaoParams.bottomMargin = dp(10);
         botaoPrincipal.setLayoutParams(botaoParams);
         botaoPrincipal.setOnClickListener(
                 v -> alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo));
-        caixaBotao.addView(botaoPrincipal);
-        tela.addView(caixaBotao);
+        tela.addView(botaoPrincipal);
 
         detalhe = new TextView(this);
         detalhe.setTextSize(14);
@@ -264,7 +265,13 @@ public class MainActivity extends Activity {
                         + "  •  perdidos: " + AudioService.pacotesPerdidos
                         + "  •  reserva: " + AudioService.bufferMs + " ms"
                 : "Toque para ouvir o PC");
-        onda.invalidate();
+        int largura = (int) (dp(260) * Math.min(1f, AudioService.nivel));
+        FrameLayout.LayoutParams p =
+                (FrameLayout.LayoutParams) barraSom.getLayoutParams();
+        if (p.width != largura) {
+            p.width = largura;
+            barraSom.setLayoutParams(p);
+        }
         for (int i = 0; i < QUALIDADES.length; i++) {
             boolean escolhida = QUALIDADES[i].equals(AudioService.qualidade);
             botoesQualidade[i].setBackground(arredondado(
@@ -273,56 +280,4 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Anel de particulas flutuando ao redor do botao, reagindo ao som. */
-    private class OndaView extends View {
-        private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final java.util.Random aleatorio = new java.util.Random(42);
-        private final float[] anguloBase = new float[900];
-        private final float[] desvio = new float[900];
-        private final float[] tamanho = new float[900];
-        private final float[] velocidade = new float[900];
-
-        OndaView(Context contexto) {
-            super(contexto);
-            for (int i = 0; i < anguloBase.length; i++) {
-                anguloBase[i] = (float) (aleatorio.nextDouble() * Math.PI * 2);
-                desvio[i] = (float) aleatorio.nextGaussian();
-                tamanho[i] = 0.8f + aleatorio.nextFloat() * 2.2f;
-                velocidade[i] = 0.5f + aleatorio.nextFloat();
-            }
-        }
-
-        @Override
-        protected void onDraw(Canvas tela) {
-            super.onDraw(tela);
-            float centroX = getWidth() / 2f;
-            float centroY = getHeight() / 2f;
-            float raioBase = dp(86);
-            float tempo = System.currentTimeMillis() / 1000f;
-            float[] historico = AudioService.historicoNivel;
-            boolean tocando = AudioService.ouvindo;
-            for (int i = 0; i < anguloBase.length; i++) {
-                float angulo = anguloBase[i] + tempo * 0.05f * velocidade[i];
-                int indice = (int) (((angulo % (Math.PI * 2)) + Math.PI * 2)
-                        / (Math.PI * 2) * historico.length) % historico.length;
-                float forca = tocando
-                        ? Math.min(1f, historico[indice] * 1.8f) : 0f;
-                float espalha = dp(4) + forca * dp(26);
-                float raio = raioBase + desvio[i] * espalha
-                        + (float) Math.sin(tempo * velocidade[i] + i) * dp(2);
-                float x = centroX + (float) Math.cos(angulo) * raio;
-                float y = centroY + (float) Math.sin(angulo) * raio;
-                float fracao = (float) ((angulo % (Math.PI * 2)) / (Math.PI * 2));
-                int r = (int) (16 + (37 - 16) * fracao);
-                int g = (int) (185 + (99 - 185) * fracao);
-                int b = (int) (129 + (235 - 129) * fracao);
-                int alfa = tocando
-                        ? (int) (50 + 205 * Math.min(1f, 0.25f + forca))
-                        : 45;
-                pincel.setColor(Color.argb(alfa, r, g, b));
-                tela.drawCircle(x, y, dp(1) * tamanho[i] * (0.7f + forca * 0.8f),
-                        pincel);
-            }
-        }
-    }
 }
