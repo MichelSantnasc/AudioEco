@@ -88,7 +88,6 @@ public class AudioService extends Service {
     private Thread threadMic;
     private DatagramSocket socketDescoberta;
     private WifiManager.WifiLock travaWifi;
-    private int passosOnda;
     public static final float[] historicoNivel = new float[40]; // onda do widget
     private long maiorSequenciaRecebida = -1;
     private DatagramSocket socketOuvir;
@@ -510,9 +509,6 @@ public class AudioService extends Service {
                         historicoNivel.length - 1);
                 historicoNivel[historicoNivel.length - 1] = ouvindo ? nivel : 0f;
                 if (!ouvindo) nivel *= 0.8f;
-                if (ouvindo && ++passosOnda % 8 == 0) {
-                    AudioWidget.atualizar(AudioService.this);
-                }
             }
         }, "onda-notificacao").start();
     }
