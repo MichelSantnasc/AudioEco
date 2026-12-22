@@ -1,2 +1,4 @@
 SoundCard
 numpy
+pystray
+Pillow

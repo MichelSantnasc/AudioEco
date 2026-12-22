@@ -27,6 +27,7 @@ Uso:
   py audio_pc.py --dispositivo Realtek   # forca a saida para ouvir
   py audio_pc.py --sem-mic    # so PC -> celular
   py audio_pc.py --sem-som    # so microfone do celular -> PC
+  py audio_pc.py --bandeja    # sem janela: icone na bandeja do Windows
 """
 
 import argparse
@@ -333,6 +334,44 @@ def thread_mic_celular(estado: Estado) -> None:
             tocador.play(np.column_stack([mono, mono]))
 
 
+def rodar_bandeja(estado: Estado) -> bool:
+    """Icone na bandeja (perto do relogio), sem janela preta.
+
+    Retorna False se faltarem pystray/Pillow (ai o main segue no terminal).
+    """
+    try:
+        import pystray
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return False
+
+    imagem = Image.new("RGB", (64, 64), (11, 18, 32))
+    desenho = ImageDraw.Draw(imagem)
+    for x, altura, cor in ((14, 20, (16, 185, 129)),
+                           (27, 40, (34, 195, 170)),
+                           (40, 20, (37, 99, 235))):
+        desenho.rounded_rectangle(
+            [x, 32 - altura // 2, x + 9, 32 + altura // 2], radius=4, fill=cor)
+
+    def status(_icone=None, _item=None):
+        if estado.celular_ip:
+            return f"Audio Eco: conectado ({estado.qualidade})"
+        return "Audio Eco: esperando o celular"
+
+    def sair(icone, _item):
+        estado.parar.set()
+        icone.stop()
+
+    icone = pystray.Icon(
+        "AudioEco", imagem, "Audio Eco",
+        menu=pystray.Menu(
+            pystray.MenuItem(status, None, enabled=False),
+            pystray.MenuItem("Sair", sair),
+        ))
+    icone.run()
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audio PC <-> celular (Wi-Fi de casa)")
     parser.add_argument("--celular", help="IP do celular (sem isso, espera ele se anunciar)")
@@ -341,6 +380,8 @@ def main() -> int:
     parser.add_argument("--sem-som", action="store_true", help="desliga PC -> celular")
     parser.add_argument("--dispositivo", default="",
                         help="trecho do nome da saida para ouvir (ex.: Realtek)")
+    parser.add_argument("--bandeja", action="store_true",
+                        help="sem janela: icone na bandeja do Windows")
     args = parser.parse_args()
 
     if args.listar:
@@ -378,6 +419,12 @@ def main() -> int:
             daemon=True))
     for t in threads:
         t.start()
+
+    if args.bandeja:
+        if rodar_bandeja(estado):
+            estado.parar.set()
+            return 0
+        print("Bandeja indisponivel (faltam pystray/Pillow); seguindo no terminal.")
 
     try:
         while True:

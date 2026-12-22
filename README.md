@@ -104,3 +104,17 @@ Portas: 50004 descoberta, 50005 som do PC, 50006 microfone.
   do Michel). Se incomodar, o passo seguinte é capturar de um cabo virtual
   separado.
 - Só rede local: nada disso é exposto para a internet.
+
+## Praticidade no PC (bandeja + abrir sozinho + .exe)
+
+Na pasta `pc/`:
+
+1. `gerar_exe.bat` — gera `dist/AudioEco.exe`, um arquivo só, sem depender
+   de Python instalado.
+2. `instalar_automatico.bat` — o Audio Eco passa a abrir sozinho quando o
+   Windows liga, escondido na bandeja perto do relógio (ícone de ondas).
+   Clique com o botão direito no ícone para ver o estado ou sair.
+   Sem o `.exe` gerado, usa o Python escondido (`pythonw --bandeja`).
+3. `remover_automatico.bat` — desfaz a abertura automática.
+
+Manual, sem instalar nada: `py audio_pc.py --bandeja`.
