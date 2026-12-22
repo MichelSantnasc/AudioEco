@@ -121,6 +121,11 @@ def escolher_caixa(trecho: str = ""):
             if trecho.lower() in caixa.name.lower():
                 return caixa
         raise RuntimeError(f"nenhuma saida com '{trecho}' no nome (veja a lista acima).")
+    # Desenho do Michel: o som do PC vai para a caixa virtual CABLE Input
+    # e e ela que a gente ouve, mesmo se outro instalador mudar o padrao.
+    for caixa in caixas:
+        if "cable input" in caixa.name.lower():
+            return caixa
     try:
         return sc.default_speaker()
     except Exception:
@@ -202,7 +207,14 @@ def thread_mic_celular(estado: Estado) -> None:
     """Recebe o microfone do celular e toca no CABLE Input (ou na caixa)."""
     inicializar_com()
     caixas = sc.all_speakers()
-    cabo = next((c for c in caixas if "cable input" in c.name.lower()), None)
+    # Destino da voz, em ordem: segundo dispositivo virtual (Voicemeeter
+    # AUX ou CABLE-A) para nao misturar no som capturado; o CABLE Input
+    # so serve se houver outra caixa para a captura.
+    cabo = None
+    for trecho in ("voicemeeter aux input", "cable-a input", "cable input"):
+        cabo = next((c for c in caixas if trecho in c.name.lower()), None)
+        if cabo is not None:
+            break
     if cabo is not None:
         destino, eh_cabo = cabo, True
     elif caixas:
@@ -223,8 +235,11 @@ def thread_mic_celular(estado: Estado) -> None:
               "a voz no som capturado. Isso se resolve com um segundo "
               "dispositivo virtual na etapa do microfone.")
     elif eh_cabo:
+        mic_nos_apps = ("Voicemeeter Out B1" if "voicemeeter" in destino.name.lower()
+                        else "CABLE-A Output" if "cable-a" in destino.name.lower()
+                        else "CABLE Output")
         print(f"Celular -> PC: microfone vai para '{destino.name}'. "
-              "No Discord/jogo escolha 'CABLE Output' como microfone.")
+              f"No Discord/jogo escolha '{mic_nos_apps}' como microfone.")
     else:
         print(f"Celular -> PC: VB-CABLE nao encontrado; tocando em '{destino.name}' "
               "so para teste (pode dar eco). Instale o VB-CABLE para virar microfone.")
