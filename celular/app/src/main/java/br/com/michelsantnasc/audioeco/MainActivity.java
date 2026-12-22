@@ -20,6 +20,9 @@ public class MainActivity extends Activity {
     private TextView estado;
     private Button botaoOuvir;
     private Button botaoMic;
+    private final Button[] botoesQualidade = new Button[3];
+    private static final String[] QUALIDADES = {"alta", "media", "baixa"};
+    private static final String[] ROTULOS = {"Alta", "Media", "Baixa"};
     private final Handler relogio = new Handler(Looper.getMainLooper());
 
     @Override
@@ -62,6 +65,31 @@ public class MainActivity extends Activity {
             alternar(AudioService.ACAO_MIC, !AudioService.micLigado);
         });
         tela.addView(botaoMic);
+
+        TextView rotuloQualidade = new TextView(this);
+        rotuloQualidade.setText("Qualidade do som (se falhar, diminui):");
+        rotuloQualidade.setGravity(Gravity.CENTER);
+        rotuloQualidade.setPadding(0, margem, 0, margem / 2);
+        tela.addView(rotuloQualidade);
+
+        LinearLayout linhaQualidade = new LinearLayout(this);
+        linhaQualidade.setOrientation(LinearLayout.HORIZONTAL);
+        linhaQualidade.setGravity(Gravity.CENTER);
+        AudioService.qualidade = getSharedPreferences("audioeco", MODE_PRIVATE)
+                .getString("qualidade", "alta");
+        for (int i = 0; i < QUALIDADES.length; i++) {
+            final String q = QUALIDADES[i];
+            botoesQualidade[i] = new Button(this);
+            botoesQualidade[i].setText(ROTULOS[i]);
+            botoesQualidade[i].setOnClickListener(v -> {
+                AudioService.qualidade = q;
+                getSharedPreferences("audioeco", MODE_PRIVATE)
+                        .edit().putString("qualidade", q).apply();
+                atualizarTela();
+            });
+            linhaQualidade.addView(botoesQualidade[i]);
+        }
+        tela.addView(linhaQualidade);
 
         TextView dica = new TextView(this);
         dica.setText("Use fone para nao dar eco.\nO programinha do PC precisa estar aberto.");
@@ -119,11 +147,20 @@ public class MainActivity extends Activity {
         } else {
             estado.setText("Conectado: " + AudioService.nomePc
                     + "\nRecebidos: " + AudioService.pacotesRecebidos
-                    + "  |  Mic enviados: " + AudioService.pacotesEnviados);
+                    + "  |  Perdidos: " + AudioService.pacotesPerdidos
+                    + "\nReserva: " + AudioService.bufferMs + " ms"
+                    + "  |  Qualidade: " + AudioService.qualidade);
         }
         botaoOuvir.setText(AudioService.ouvindo ? "Ouvir o PC: LIGADO" : "Ouvir o PC");
         botaoOuvir.setBackgroundColor(AudioService.ouvindo ? Color.rgb(16, 185, 129) : Color.LTGRAY);
         botaoMic.setText(AudioService.micLigado ? "Microfone: LIGADO" : "Microfone");
         botaoMic.setBackgroundColor(AudioService.micLigado ? Color.rgb(37, 99, 235) : Color.LTGRAY);
+        for (int i = 0; i < QUALIDADES.length; i++) {
+            if (botoesQualidade[i] != null) {
+                botoesQualidade[i].setBackgroundColor(
+                        QUALIDADES[i].equals(AudioService.qualidade)
+                                ? Color.rgb(245, 158, 11) : Color.LTGRAY);
+            }
+        }
     }
 }

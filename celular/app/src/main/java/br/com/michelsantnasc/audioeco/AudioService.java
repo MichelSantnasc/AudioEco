@@ -50,6 +50,21 @@ public class AudioService extends Service {
     public static volatile long pacotesEnviados = 0;
     public static volatile long pacotesPerdidos = 0;
     public static volatile int bufferMs = 0;
+    // Qualidade pedida ao PC: alta (estereo, atraso baixo), media (mono,
+    // metade da rede) ou baixa (mono leve, reserva maior, atrasa mais).
+    public static volatile String qualidade = "alta";
+    private static volatile int taxaAtual = 48000;
+    private static volatile int canaisAtual = 2;
+
+    private static int alvoPacotes() {
+        if ("baixa".equals(qualidade)) return 25;  // ~250 ms de reserva
+        if ("media".equals(qualidade)) return 12;  // ~120 ms
+        return 6;                                   // ~60 ms
+    }
+
+    private static int maxPacotes() {
+        return alvoPacotes() + 15;
+    }
 
     private static final int PORTA_DESCOBERTA = 50004;
     private static final int PORTA_SOM_PC = 50005;
@@ -123,7 +138,7 @@ public class AudioService extends Service {
                 socketDescoberta = new DatagramSocket(PORTA_DESCOBERTA);
                 socketDescoberta.setBroadcast(true);
                 socketDescoberta.setSoTimeout(1000);
-                byte[] hello = "AUDIO_PC_HELLO".getBytes("UTF-8");
+                // hello montado a cada envio, com a qualidade atual
                 InetAddress broadcast = InetAddress.getByName("255.255.255.255");
                 byte[] buffer = new byte[1024];
                 long ultimoHello = 0;
@@ -132,6 +147,8 @@ public class AudioService extends Service {
                     if (agora - ultimoHello > 2000) {
                         ultimoHello = agora;
                         try {
+                            byte[] hello = ("AUDIO_PC_HELLO qualidade=" + qualidade)
+                                    .getBytes("UTF-8");
                             socketDescoberta.send(new DatagramPacket(
                                     hello, hello.length, broadcast, PORTA_DESCOBERTA));
                         } catch (Exception ignored) {
@@ -168,9 +185,6 @@ public class AudioService extends Service {
     // repetindo o anterior mais baixo, limita o atraso pulando pacotes se
     // acumular demais e corrige a deriva de relogio PC x celular tirando ou
     // repetindo 1 frame de vez em quando (inaudivel).
-    private static final int ALVO_PACOTES = 6;   // ~60 ms de reserva
-    private static final int MAX_PACOTES = 14;   // acima disso pula p/ nao atrasar
-
     private void iniciarOuvir() {
         ouvindo = true;
         final TreeMap<Long, byte[]> fila = new TreeMap<>();
@@ -197,9 +211,17 @@ public class AudioService extends Service {
                     }
                     long seq = ((buffer[4] & 0xFFL) << 24) | ((buffer[5] & 0xFFL) << 16)
                             | ((buffer[6] & 0xFFL) << 8) | (buffer[7] & 0xFFL);
+                    int taxa = ((buffer[8] & 0xFF) << 24) | ((buffer[9] & 0xFF) << 16)
+                            | ((buffer[10] & 0xFF) << 8) | (buffer[11] & 0xFF);
+                    int canais = buffer[12] & 0xFF;
                     byte[] pcm = Arrays.copyOfRange(buffer, CABECALHO, tam);
                     pacotesRecebidos++;
                     synchronized (trava) {
+                        if (taxa != taxaAtual || canais != canaisAtual) {
+                            taxaAtual = taxa;
+                            canaisAtual = canais;
+                            fila.clear(); // formato novo: descarta o velho
+                        }
                         fila.put(seq, pcm);
                         trava.notifyAll();
                     }
@@ -215,23 +237,9 @@ public class AudioService extends Service {
         // Toca na ordem, com reserva, disfarce de perda e correcao de deriva.
         new Thread(() -> {
             AudioTrack tocador = null;
+            int taxaTocador = 0;
+            int canaisTocador = 0;
             try {
-                int minimo = AudioTrack.getMinBufferSize(TAXA,
-                        AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-                tocador = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build())
-                        .setAudioFormat(new AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(TAXA)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                                .build())
-                        .setBufferSizeInBytes(Math.max(minimo, FRAMES * 2 * 2 * 4))
-                        .setTransferMode(AudioTrack.MODE_STREAM)
-                        .build();
-                tocador.play();
 
                 long esperado = -1;
                 byte[] ultimo = null;
@@ -239,20 +247,20 @@ public class AudioService extends Service {
                     byte[] pcm = null;
                     synchronized (trava) {
                         // Espera encher a reserva antes de comecar (e ao reconectar).
-                        while (ativo && ouvindo && fila.size() < ALVO_PACOTES) {
+                        while (ativo && ouvindo && fila.size() < alvoPacotes()) {
                             trava.wait(200);
                         }
                         if (!ativo || !ouvindo) break;
                         if (esperado < 0 || !fila.containsKey(esperado)) {
                             long primeiro = fila.firstKey();
                             // Salto grande = PC reiniciou ou atraso demais: ressincroniza.
-                            if (esperado < 0 || Math.abs(primeiro - esperado) > MAX_PACOTES) {
+                            if (esperado < 0 || Math.abs(primeiro - esperado) > maxPacotes()) {
                                 esperado = primeiro;
                             }
                         }
-                        if (fila.size() > MAX_PACOTES) {
+                        if (fila.size() > maxPacotes()) {
                             // Acumulou: pula os mais antigos p/ o atraso nao crescer.
-                            while (fila.size() > ALVO_PACOTES + 2) fila.pollFirstEntry();
+                            while (fila.size() > alvoPacotes() + 2) fila.pollFirstEntry();
                             esperado = fila.firstKey();
                         }
                         pcm = fila.remove(esperado);
@@ -265,18 +273,31 @@ public class AudioService extends Service {
                     }
                     if (pcm == null) {
                         pacotesPerdidos++;
-                        pcm = ultimo != null ? atenuar(ultimo) : new byte[FRAMES * 4];
+                        pcm = ultimo != null ? atenuar(ultimo)
+                                : new byte[taxaAtual / 100 * canaisAtual * 2];
                     } else {
                         ultimo = pcm;
                     }
                     esperado++;
+                    if (tocador == null || taxaTocador != taxaAtual
+                            || canaisTocador != canaisAtual) {
+                        if (tocador != null) {
+                            try { tocador.stop(); } catch (Exception ignored) { }
+                            tocador.release();
+                        }
+                        taxaTocador = taxaAtual;
+                        canaisTocador = canaisAtual;
+                        tocador = criarTocador(taxaTocador, canaisTocador);
+                        tocador.play();
+                    }
                     // Deriva: reserva cheia demais tira 1 frame; vazia repete 1.
                     int naFila;
                     synchronized (trava) { naFila = fila.size(); }
-                    if (naFila > ALVO_PACOTES + 3 && pcm.length > 8) {
-                        tocador.write(pcm, 4, pcm.length - 4);
-                    } else if (naFila < ALVO_PACOTES - 2 && pcm.length >= 4) {
-                        tocador.write(pcm, 0, 4);
+                    int frameBytes = canaisAtual * 2;
+                    if (naFila > alvoPacotes() + 3 && pcm.length > frameBytes * 2) {
+                        tocador.write(pcm, frameBytes, pcm.length - frameBytes);
+                    } else if (naFila < alvoPacotes() - 2 && pcm.length >= frameBytes) {
+                        tocador.write(pcm, 0, frameBytes);
                         tocador.write(pcm, 0, pcm.length);
                     } else {
                         tocador.write(pcm, 0, pcm.length);
@@ -292,6 +313,26 @@ public class AudioService extends Service {
                 }
             }
         }, "ouvir-toca").start();
+    }
+
+    private static AudioTrack criarTocador(int taxa, int canais) {
+        int mascara = canais == 1 ? AudioFormat.CHANNEL_OUT_MONO
+                : AudioFormat.CHANNEL_OUT_STEREO;
+        int minimo = AudioTrack.getMinBufferSize(taxa, mascara,
+                AudioFormat.ENCODING_PCM_16BIT);
+        return new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(taxa)
+                        .setChannelMask(mascara)
+                        .build())
+                .setBufferSizeInBytes(Math.max(minimo, taxa / 100 * canais * 2 * 4))
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build();
     }
 
     private static byte[] atenuar(byte[] pcm) {

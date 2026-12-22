@@ -79,9 +79,30 @@ def inicializar_com() -> None:
             pass
 
 
+QUALIDADES = ("alta", "media", "baixa")
+
+
+def converter_qualidade(dados, qualidade: str):
+    """Converte a captura estereo 48 kHz para a qualidade pedida pelo app.
+
+    alta: 48 kHz estereo (1,5 Mbps) | media: 48 kHz mono (metade)
+    baixa: 24 kHz mono (um quarto) -- menos rede, menos pacote perdido.
+    Retorna (pcm_bytes, taxa, canais, frames).
+    """
+    if qualidade == "media":
+        mono = dados.mean(axis=1, keepdims=True)
+        return (np.clip(mono, -1.0, 1.0) * 32767).astype("<i2").tobytes(), TAXA, 1, len(mono)
+    if qualidade == "baixa":
+        mono = dados.mean(axis=1)
+        pares = mono[: len(mono) // 2 * 2].reshape(-1, 2).mean(axis=1, keepdims=True)
+        return (np.clip(pares, -1.0, 1.0) * 32767).astype("<i2").tobytes(), TAXA // 2, 1, len(pares)
+    return (np.clip(dados, -1.0, 1.0) * 32767).astype("<i2").tobytes(), TAXA, 2, len(dados)
+
+
 class Estado:
     def __init__(self):
         self.celular_ip = None
+        self.qualidade = "alta"
         self.parar = threading.Event()
         self.pacotes_som = 0         # enviados ao celular
         self.pacotes_capturados = 0  # capturados do Windows (mesmo sem celular)
@@ -156,6 +177,12 @@ def thread_descoberta(estado: Estado) -> None:
         except OSError:
             break
         if dados.startswith(HELLO):
+            for parte in dados.decode("utf-8", "ignore").split():
+                if parte.startswith("qualidade="):
+                    pedida = parte.split("=", 1)[1]
+                    if pedida in QUALIDADES and pedida != estado.qualidade:
+                        estado.qualidade = pedida
+                        print(f"\nQualidade pedida pelo app: {pedida}")
             if estado.celular_ip != endereco[0]:
                 estado.celular_ip = endereco[0]
                 print(f"\nCelular encontrado: {endereco[0]}")
@@ -176,10 +203,10 @@ def thread_som_pc(estado: Estado, trecho: str = "") -> None:
                            blocksize=FRAMES_POR_PACOTE) as gravador:
         while not estado.parar.is_set():
             dados = gravador.record(numframes=FRAMES_POR_PACOTE)
-            pcm = (np.clip(dados, -1.0, 1.0) * 32767).astype("<i2").tobytes()
             estado.pacotes_capturados += 1
             if estado.celular_ip:
-                pacote = HEADER.pack(MAGIC, seq, TAXA, 2, 0, FRAMES_POR_PACOTE) + pcm
+                pcm, taxa, canais, frames = converter_qualidade(dados, estado.qualidade)
+                pacote = HEADER.pack(MAGIC, seq, taxa, canais, 0, frames) + pcm
                 sock.sendto(pacote, (estado.celular_ip, PORTA_SOM_PC))
                 estado.pacotes_som += 1
             seq = (seq + 1) & 0xFFFFFFFF
