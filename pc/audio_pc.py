@@ -340,16 +340,31 @@ def thread_mic_celular(estado: Estado) -> None:
                 pass
         return
     silencio = np.zeros((FRAMES_POR_PACOTE, 2), dtype=np.float32)
-    with destino.player(samplerate=TAXA, channels=2,
-                        blocksize=FRAMES_POR_PACOTE) as tocador:
-        while not estado.parar.is_set():
-            try:
-                pcm = fila.get(timeout=0.5)
-            except queue.Empty:
-                tocador.play(silencio)  # mantem o cabo "vivo" sem travar
-                continue
-            mono = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
-            tocador.play(np.column_stack([mono, mono]))
+    # Saida so abre quando chega voz do celular; aberta tocando silencio
+    # o tempo todo, o Windows nao suspende ("fluxo de audio em uso").
+    while not estado.parar.is_set():
+        try:
+            primeiro = fila.get(timeout=0.5)
+        except queue.Empty:
+            continue
+        with destino.player(samplerate=TAXA, channels=2,
+                            blocksize=FRAMES_POR_PACOTE) as tocador:
+            pendente = primeiro
+            ultimo_pacote = time.time()
+            while not estado.parar.is_set():
+                if pendente is not None:
+                    mono = (np.frombuffer(pendente, dtype="<i2")
+                            .astype(np.float32) / 32768.0)
+                    tocador.play(np.column_stack([mono, mono]))
+                    pendente = None
+                    ultimo_pacote = time.time()
+                    continue
+                try:
+                    pendente = fila.get(timeout=0.5)
+                except queue.Empty:
+                    if time.time() - ultimo_pacote > 10:
+                        break  # solta a saida: PC pode suspender
+                    tocador.play(silencio)
 
 
 def rodar_bandeja(estado: Estado) -> bool:
