@@ -107,6 +107,7 @@ class Estado:
         self.pacotes_som = 0         # enviados ao celular
         self.pacotes_capturados = 0  # capturados do Windows (mesmo sem celular)
         self.pacotes_mic = 0
+        self.pacotes_descartados = 0  # fila de envio cheia (Wi-Fi engasgou)
 
 
 def listar_dispositivos() -> None:
@@ -186,7 +187,10 @@ def thread_descoberta(estado: Estado) -> None:
             if estado.celular_ip != endereco[0]:
                 estado.celular_ip = endereco[0]
                 print(f"\nCelular encontrado: {endereco[0]}")
-            sock.sendto(OK + b" " + socket.gethostname().encode(), endereco)
+            try:
+                sock.sendto(OK + b" " + socket.gethostname().encode(), endereco)
+            except OSError:
+                pass
     sock.close()
 
 
@@ -197,6 +201,8 @@ def thread_som_pc(estado: Estado, trecho: str = "") -> None:
     loopback = loopback_da_caixa(caixa)
     print(f"PC -> celular: ouvindo '{caixa.name}' ({TAXA} Hz, 2 canais)")
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    # Fila de envio maior: absorve engasgo da Wi-Fi sem estourar (WinError 10055).
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 512 * 1024)
     seq = 0
     # 2 canais sempre: WASAPI grava lixo se pedir 1 canal so.
     with loopback.recorder(samplerate=TAXA, channels=2,
@@ -207,8 +213,13 @@ def thread_som_pc(estado: Estado, trecho: str = "") -> None:
             if estado.celular_ip:
                 pcm, taxa, canais, frames = converter_qualidade(dados, estado.qualidade)
                 pacote = HEADER.pack(MAGIC, seq, taxa, canais, 0, frames) + pcm
-                sock.sendto(pacote, (estado.celular_ip, PORTA_SOM_PC))
-                estado.pacotes_som += 1
+                try:
+                    sock.sendto(pacote, (estado.celular_ip, PORTA_SOM_PC))
+                    estado.pacotes_som += 1
+                except OSError:
+                    # Fila cheia ou celular sumiu da rede: descarta este
+                    # pacote e continua (o app disfarca a perda).
+                    estado.pacotes_descartados += 1
             seq = (seq + 1) & 0xFFFFFFFF
     sock.close()
 
@@ -374,7 +385,8 @@ def main() -> int:
             captura = "capturando" if estado.pacotes_capturados else "esperando som"
             mic = "ligado" if estado.pacotes_mic else "esperando celular"
             print(f"\rPC: {captura} ({estado.pacotes_capturados} capturados, "
-                  f"{estado.pacotes_som} enviados) | "
+                  f"{estado.pacotes_som} enviados, "
+                  f"{estado.pacotes_descartados} descartados) | "
                   f"mic->PC: {mic} ({estado.pacotes_mic} pacotes)   ", end="", flush=True)
     except KeyboardInterrupt:
         print("\nParando...")
