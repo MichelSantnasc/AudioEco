@@ -39,9 +39,9 @@ public class MainActivity extends Activity {
     private Button botaoPrincipal;
     private View barraSom;
     private View trilhoSom;
-    private final Button[] botoesQualidade = new Button[3];
-    private static final String[] QUALIDADES = {"alta", "media", "baixa"};
-    private static final String[] ROTULOS = {"Alta", "Media", "Baixa"};
+    private final Button[] botoesQualidade = new Button[4];
+    private static final String[] QUALIDADES = {"auto", "alta", "media", "baixa"};
+    private static final String[] ROTULOS = {"Auto", "Alta", "Media", "Baixa"};
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private float densidade;
 
@@ -164,14 +164,14 @@ public class MainActivity extends Activity {
         linhaQualidade.setOrientation(LinearLayout.HORIZONTAL);
         linhaQualidade.setGravity(Gravity.CENTER);
         AudioService.qualidade = getSharedPreferences("audioeco", MODE_PRIVATE)
-                .getString("qualidade", "alta");
+                .getString("qualidade", "auto");
         for (int i = 0; i < QUALIDADES.length; i++) {
             final String q = QUALIDADES[i];
             botoesQualidade[i] = new Button(this);
             botoesQualidade[i].setText(ROTULOS[i]);
             botoesQualidade[i].setTextSize(16);
             LinearLayout.LayoutParams p =
-                    new LinearLayout.LayoutParams(dp(92), dp(48));
+                    new LinearLayout.LayoutParams(dp(76), dp(48));
             p.leftMargin = dp(5);
             p.rightMargin = dp(5);
             botoesQualidade[i].setLayoutParams(p);
@@ -262,7 +262,8 @@ public class MainActivity extends Activity {
         botaoPrincipal.setText(AudioService.ouvindo ? "❚❚" : "▶");
         botaoPrincipal.setBackground(circulo(AudioService.ouvindo ? ESMERALDA : AZUL));
         detalhe.setText(AudioService.ouvindo
-                ? "Tocando  •  perdidos: " + AudioService.pacotesPerdidos
+                ? "Tocando em " + AudioService.qualidadeEfetiva
+                        + "  •  perdidos: " + AudioService.pacotesPerdidos
                         + "  •  reserva: " + AudioService.bufferMs + " ms"
                 : "Toque para ouvir o PC");
         int largura = (int) (dp(260) * Math.min(1f, AudioService.nivel));

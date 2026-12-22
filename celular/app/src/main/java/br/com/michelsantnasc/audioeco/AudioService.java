@@ -50,18 +50,20 @@ public class AudioService extends Service {
     public static volatile long pacotesEnviados = 0;
     public static volatile long pacotesPerdidos = 0;
     public static volatile int bufferMs = 0;
-    // Qualidade pedida ao PC: alta (estereo, atraso baixo), media (mono,
-    // metade da rede) ou baixa (mono leve, reserva maior, atrasa mais).
-    public static volatile String qualidade = "alta";
+    // Escolha na tela: auto, alta, media ou baixa. No auto, quem decide e
+    // a perda de pacotes medida aqui; nas outras, manda a pessoa.
+    public static volatile String qualidade = "auto";
+    // Qualidade valendo agora (no manual e igual a escolha).
+    public static volatile String qualidadeEfetiva = "alta";
     public static volatile float nivel = 0f;   // forca do som agora (0 a 1)
     public static volatile float volume = 1f;  // volume escolhido na tela
     private static volatile int taxaAtual = 48000;
     private static volatile int canaisAtual = 2;
 
     private static int alvoPacotes() {
-        if ("baixa".equals(qualidade)) return 25;  // ~250 ms de reserva
-        if ("media".equals(qualidade)) return 12;  // ~120 ms
-        return 6;                                   // ~60 ms
+        if ("baixa".equals(qualidadeEfetiva)) return 25;  // ~250 ms de reserva
+        if ("media".equals(qualidadeEfetiva)) return 12;  // ~120 ms
+        return 6;                                          // ~60 ms
     }
 
     private static int maxPacotes() {
@@ -104,6 +106,7 @@ public class AudioService extends Service {
             ativo = true;
             rodando = true;
             iniciarDescoberta();
+            iniciarMonitorQualidade();
         }
         if (ACAO_OUVIR.equals(acao)) {
             if (ligar && !ouvindo) iniciarOuvir();
@@ -149,7 +152,7 @@ public class AudioService extends Service {
                     if (agora - ultimoHello > 2000) {
                         ultimoHello = agora;
                         try {
-                            byte[] hello = ("AUDIO_PC_HELLO qualidade=" + qualidade)
+                            byte[] hello = ("AUDIO_PC_HELLO qualidade=" + qualidadeEfetiva)
                                     .getBytes("UTF-8");
                             socketDescoberta.send(new DatagramPacket(
                                     hello, hello.length, broadcast, PORTA_DESCOBERTA));
@@ -184,6 +187,55 @@ public class AudioService extends Service {
             }
         }, "descoberta");
         threadDescoberta.start();
+    }
+
+    // ---------- qualidade automatica ----------
+
+    private void iniciarMonitorQualidade() {
+        new Thread(() -> {
+            String[] degraus = {"baixa", "media", "alta"};
+            long recebidosAntes = 0;
+            long perdidosAntes = 0;
+            int janelasLimpas = 0;
+            long ultimaTroca = 0;
+            while (ativo) {
+                try {
+                    Thread.sleep(5000);
+                } catch (InterruptedException e) {
+                    break;
+                }
+                if (!"auto".equals(qualidade)) {
+                    qualidadeEfetiva = qualidade; // manual: obedece a tela
+                    recebidosAntes = pacotesRecebidos;
+                    perdidosAntes = pacotesPerdidos;
+                    continue;
+                }
+                long recebidos = pacotesRecebidos - recebidosAntes;
+                long perdidos = pacotesPerdidos - perdidosAntes;
+                recebidosAntes = pacotesRecebidos;
+                perdidosAntes = pacotesPerdidos;
+                long total = recebidos + perdidos;
+                if (!ouvindo || total < 100) continue; // sem som, sem decisao
+                double perda = (double) perdidos / total;
+                int degrau = java.util.Arrays.asList(degraus).indexOf(qualidadeEfetiva);
+                long agora = System.currentTimeMillis();
+                if (perda > 0.015 && degrau > 0 && agora - ultimaTroca > 10000) {
+                    qualidadeEfetiva = degraus[degrau - 1]; // desce um degrau
+                    ultimaTroca = agora;
+                    janelasLimpas = 0;
+                } else if (perda < 0.003) {
+                    janelasLimpas++;
+                    // 30 s limpos: tenta subir um degrau (sem ficar oscilando).
+                    if (janelasLimpas >= 6 && degrau < 2 && agora - ultimaTroca > 10000) {
+                        qualidadeEfetiva = degraus[degrau + 1];
+                        ultimaTroca = agora;
+                        janelasLimpas = 0;
+                    }
+                } else {
+                    janelasLimpas = 0;
+                }
+            }
+        }, "qualidade-auto").start();
     }
 
     // ---------- PC -> celular (ouvir) ----------
