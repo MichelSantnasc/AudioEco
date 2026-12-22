@@ -164,7 +164,12 @@ public class AudioService extends Service {
                             ipPc = pacote.getAddress();
                             ultimoContatoPc = System.currentTimeMillis();
                             String[] partes = texto.split(" ", 2);
-                            nomePc = partes.length > 1 ? partes[1].trim() : ipPc.getHostAddress();
+                            String nome = partes.length > 1 ? partes[1].trim()
+                                    : ipPc.getHostAddress();
+                            if (!nome.equals(nomePc)) {
+                                nomePc = nome;
+                                mostrarNotificacao(); // texto acompanha a conexao
+                            }
                         }
                     } catch (Exception ignored) {
                         // timeout de 1s: volta e manda HELLO de novo
@@ -172,6 +177,7 @@ public class AudioService extends Service {
                     if (ipPc != null && System.currentTimeMillis() - ultimoContatoPc > 8000) {
                         ipPc = null;
                         nomePc = "";
+                        mostrarNotificacao();
                     }
                 }
             } catch (Exception ignored) {
