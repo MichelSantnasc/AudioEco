@@ -191,12 +191,6 @@ public class MainActivity extends Activity {
         }
         tela.addView(linhaQualidade);
 
-        TextView dica = new TextView(this);
-        dica.setText("Use fone para nao dar eco.\nO programinha do PC precisa estar aberto.");
-        dica.setTextColor(TEXTO_FRACO);
-        dica.setGravity(Gravity.CENTER);
-        dica.setPadding(0, dp(26), 0, 0);
-        tela.addView(dica);
 
         botaoBluetooth = new Button(this);
         botaoBluetooth.setText("🎧 Permitir Bluetooth (bateria do fone)");
