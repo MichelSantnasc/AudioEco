@@ -409,7 +409,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Audio PC <-> celular (Wi-Fi de casa)")
     parser.add_argument("--celular", help="IP do celular (sem isso, espera ele se anunciar)")
     parser.add_argument("--listar", action="store_true", help="lista dispositivos e sai")
-    parser.add_argument("--sem-mic", action="store_true", help="desliga celular -> PC")
+    parser.add_argument("--sem-mic", action="store_true",
+                        help="(padrao) so PC -> celular")
+    parser.add_argument("--com-mic", action="store_true",
+                        help="liga o microfone do celular -> PC")
     parser.add_argument("--sem-som", action="store_true", help="desliga PC -> celular")
     parser.add_argument("--dispositivo", default="",
                         help="trecho do nome da saida para ouvir (ex.: Realtek)")
@@ -445,7 +448,7 @@ def main() -> int:
             target=rodar_seguro,
             args=("PC -> celular", thread_som_pc, estado, args.dispositivo),
             daemon=True))
-    if not args.sem_mic:
+    if args.com_mic and not args.sem_mic:
         threads.append(threading.Thread(
             target=rodar_seguro,
             args=("celular -> PC", thread_mic_celular, estado),
