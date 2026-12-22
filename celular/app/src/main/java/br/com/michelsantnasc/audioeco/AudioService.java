@@ -83,6 +83,8 @@ public class AudioService extends Service {
     private volatile boolean ativo = false;
     private volatile InetAddress ipPc = null;
     private volatile long ultimoContatoPc = 0;
+    private volatile long ultimoSom = 0; // ultimo pacote com som de verdade
+    private volatile boolean pausadoPorSilencio = false;
     private Thread threadDescoberta;
     private Thread threadOuvir;
     private Thread threadMic;
@@ -221,6 +223,15 @@ public class AudioService extends Service {
                 } catch (InterruptedException e) {
                     break;
                 }
+                // 5 min conectado sem som nenhum: pausa sozinho e solta
+                // o PC pra suspender (captura aberta segura o Windows).
+                if (ouvindo && ultimoSom > 0
+                        && System.currentTimeMillis() - ultimoSom > 5 * 60_000) {
+                    ouvindo = false;
+                    pausadoPorSilencio = true;
+                    mostrarNotificacao();
+                    AudioWidget.atualizar(AudioService.this);
+                }
                 if (!"auto".equals(qualidade)) {
                     qualidadeEfetiva = qualidade; // manual: obedece a tela
                     recebidosAntes = pacotesRecebidos;
@@ -264,6 +275,8 @@ public class AudioService extends Service {
     // repetindo 1 frame de vez em quando (inaudivel).
     private void iniciarOuvir() {
         ouvindo = true;
+        pausadoPorSilencio = false;
+        ultimoSom = System.currentTimeMillis();
         final TreeMap<Long, byte[]> fila = new TreeMap<>();
         final Object trava = new Object();
 
@@ -293,7 +306,9 @@ public class AudioService extends Service {
                     int canais = buffer[12] & 0xFF;
                     byte[] pcm = Arrays.copyOfRange(buffer, CABECALHO, tam);
                     pacotesRecebidos++;
-                    nivel = nivel * 0.6f + medirNivel(pcm) * 0.4f;
+                    float medido = medirNivel(pcm);
+                    nivel = nivel * 0.6f + medido * 0.4f;
+                    if (medido > 0.02f) ultimoSom = System.currentTimeMillis();
                     synchronized (trava) {
                         if (taxa != taxaAtual || canais != canaisAtual) {
                             taxaAtual = taxa;
@@ -528,7 +543,8 @@ public class AudioService extends Service {
         PendingIntent pararPendente = PendingIntent.getService(
                 this, 1, parar, PendingIntent.FLAG_IMMUTABLE);
 
-        String texto = !ouvindo ? "Pausado"
+        String texto = !ouvindo
+                ? (pausadoPorSilencio ? "Pausado por silêncio" : "Pausado")
                 : nomePc.isEmpty() ? "Procurando o PC na Wi-Fi..."
                 : "Conectado: " + nomePc;
         return new Notification.Builder(this, canalId)
