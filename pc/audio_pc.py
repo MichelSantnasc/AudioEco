@@ -103,6 +103,7 @@ def converter_qualidade(dados, qualidade: str):
 class Estado:
     def __init__(self):
         self.celular_ip = None
+        self.ultimo_hello = 0.0  # ultimo anuncio do celular
         self.qualidade = "alta"
         self.parar = threading.Event()
         self.pacotes_som = 0         # enviados ao celular
@@ -186,6 +187,7 @@ def thread_descoberta(estado: Estado) -> None:
                     if pedida in QUALIDADES and pedida != estado.qualidade:
                         estado.qualidade = pedida
                         print(f"\nQualidade pedida pelo app: {pedida}")
+            estado.ultimo_hello = time.time()
             if estado.celular_ip != endereco[0]:
                 estado.celular_ip = endereco[0]
                 print(f"\nCelular encontrado: {endereco[0]}")
@@ -210,23 +212,34 @@ def thread_som_pc(estado: Estado, trecho: str = "") -> None:
     except OSError:
         pass
     seq = 0
-    # 2 canais sempre: WASAPI grava lixo se pedir 1 canal so.
-    with loopback.recorder(samplerate=TAXA, channels=2,
-                           blocksize=FRAMES_POR_PACOTE) as gravador:
-        while not estado.parar.is_set():
-            dados = gravador.record(numframes=FRAMES_POR_PACOTE)
-            estado.pacotes_capturados += 1
-            if estado.celular_ip:
-                pcm, taxa, canais, frames = converter_qualidade(dados, estado.qualidade)
-                pacote = HEADER.pack(MAGIC, seq, taxa, canais, 0, frames) + pcm
-                try:
-                    sock.sendto(pacote, (estado.celular_ip, PORTA_SOM_PC))
-                    estado.pacotes_som += 1
-                except OSError:
-                    # Fila cheia ou celular sumiu da rede: descarta este
-                    # pacote e continua (o app disfarca a perda).
-                    estado.pacotes_descartados += 1
-            seq = (seq + 1) & 0xFFFFFFFF
+    # So abre a captura enquanto o celular esta ouvindo (HELLO recente).
+    # Captura aberta o tempo todo faz o Windows nao suspender sozinho
+    # ("audio em uso"); soltando, o PC dorme normal quando ninguem ouve.
+    while not estado.parar.is_set():
+        if time.time() - estado.ultimo_hello > 10:
+            time.sleep(0.5)
+            continue
+        print("Celular ouvindo: captura aberta.")
+        # 2 canais sempre: WASAPI grava lixo se pedir 1 canal so.
+        with loopback.recorder(samplerate=TAXA, channels=2,
+                               blocksize=FRAMES_POR_PACOTE) as gravador:
+            while not estado.parar.is_set():
+                if time.time() - estado.ultimo_hello > 10:
+                    break
+                dados = gravador.record(numframes=FRAMES_POR_PACOTE)
+                estado.pacotes_capturados += 1
+                if estado.celular_ip:
+                    pcm, taxa, canais, frames = converter_qualidade(
+                        dados, estado.qualidade)
+                    pacote = HEADER.pack(MAGIC, seq, taxa, canais, 0, frames) + pcm
+                    try:
+                        sock.sendto(pacote, (estado.celular_ip, PORTA_SOM_PC))
+                        estado.pacotes_som += 1
+                    except OSError:
+                        # Fila cheia ou celular sumiu: descarta e continua.
+                        estado.pacotes_descartados += 1
+                seq = (seq + 1) & 0xFFFFFFFF
+        print("Ninguem ouvindo: captura solta (PC pode suspender).")
     sock.close()
 
 
