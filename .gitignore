@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+celular/.gradle/
+celular/app/build/
+celular/build/
+celular/local.properties

@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""
+Audio PC <-> Celular (uso pessoal, rede Wi-Fi de casa)
+
+Dois sentidos, sem conta e sem servidor:
+  1) PC -> celular : captura o som que o Windows esta tocando
+                     (WASAPI loopback) e manda por UDP para o celular tocar.
+  2) Celular -> PC : recebe o microfone do celular por UDP e toca no
+                     "CABLE Input" (VB-CABLE), para Discord/jogo escolherem
+                     "CABLE Output" como microfone. Sem VB-CABLE instalado,
+                     toca na caixa de som padrao so para teste (da eco).
+
+Motor de audio: biblioteca SoundCard (WASAPI direto). A primeira versao
+usava PyAudioWPatch/PortAudio, que no PC do Michel nao enxergou nenhuma
+saida de audio (erro -9996 e lista vazia, 2026-12-21).
+
+Protocolo (simples de proposito):
+  Pacote UDP = cabecalho de 16 bytes + PCM 16-bit little-endian.
+  Cabecalho: magic "AUPC" | seq (u32) | taxa (u32) | canais (u8) |
+             reservado (u8) | frames (u16)   -- tudo big-endian no cabecalho.
+  Portas: 50004 descoberta | 50005 som do PC | 50006 microfone do celular.
+
+Uso:
+  py audio_pc.py              # espera o celular se anunciar na rede
+  py audio_pc.py --celular 192.168.0.50
+  py audio_pc.py --listar     # lista caixas/microfones e sai
+  py audio_pc.py --dispositivo Realtek   # forca a saida para ouvir
+  py audio_pc.py --sem-mic    # so PC -> celular
+  py audio_pc.py --sem-som    # so microfone do celular -> PC
+"""
+
+import argparse
+import queue
+import socket
+import struct
+import sys
+import threading
+import time
+
+try:
+    import numpy as np
+    import soundcard as sc
+except ImportError:
+    print("Faltam as bibliotecas de audio. Rode primeiro:")
+    print("  py -m pip install -r requirements.txt")
+    sys.exit(1)
+
+MAGIC = b"AUPC"
+HEADER = struct.Struct("!4sIIBBH")  # 16 bytes
+PORTA_DESCOBERTA = 50004
+PORTA_SOM_PC = 50005
+PORTA_MIC_CELULAR = 50006
+TAXA = 48000
+FRAMES_POR_PACOTE = 480  # 10 ms a 48 kHz: atraso baixo sem pacote gigante
+HELLO = b"AUDIO_PC_HELLO"
+OK = b"AUDIO_PC_OK"
+IMPROVAVEIS = ("hdmi", "monitor", "bluetooth", "cable input")
+
+
+def ip_local() -> str:
+    """IP deste PC na rede de casa (para mostrar na tela)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def inicializar_com() -> None:
+    """WASAPI usa COM; cada thread que mexe com audio precisa inicializar."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.ole32.CoInitialize(None)
+        except Exception:
+            pass
+
+
+class Estado:
+    def __init__(self):
+        self.celular_ip = None
+        self.parar = threading.Event()
+        self.pacotes_som = 0         # enviados ao celular
+        self.pacotes_capturados = 0  # capturados do Windows (mesmo sem celular)
+        self.pacotes_mic = 0
+
+
+def listar_dispositivos() -> None:
+    inicializar_com()
+    print("Caixas de som / fones (saidas):")
+    for caixa in sc.all_speakers():
+        print(f"  {caixa.name}")
+    print("Loopbacks (ouvir o que a saida toca):")
+    for mic in sc.all_microphones(include_loopback=True):
+        if mic.isloopback:
+            print(f"  {mic.name}")
+    print("Microfones:")
+    for mic in sc.all_microphones():
+        print(f"  {mic.name}")
+    try:
+        print(f"Saida padrao do Windows: {sc.default_speaker().name}")
+    except Exception as erro:
+        print(f"Sem saida padrao valida: {erro}")
+
+
+def escolher_caixa(trecho: str = ""):
+    """Caixa/fone que vamos ouvir: a pedida, a padrao, ou a primeira comum."""
+    caixas = sc.all_speakers()
+    if not caixas:
+        raise RuntimeError(
+            "nenhuma caixa de som encontrada. Confira em Configuracoes > "
+            "Sistema > Som se ha uma saida ligada e escolhida.")
+    print("Saidas que posso ouvir:")
+    for caixa in caixas:
+        print(f"  {caixa.name}")
+    if trecho:
+        for caixa in caixas:
+            if trecho.lower() in caixa.name.lower():
+                return caixa
+        raise RuntimeError(f"nenhuma saida com '{trecho}' no nome (veja a lista acima).")
+    try:
+        return sc.default_speaker()
+    except Exception:
+        comuns = [c for c in caixas
+                  if not any(x in c.name.lower() for x in IMPROVAVEIS)]
+        return (comuns or caixas)[0]
+
+
+def loopback_da_caixa(caixa):
+    """Microfone virtual que ouve o que essa caixa toca."""
+    for mic in sc.all_microphones(include_loopback=True):
+        if mic.isloopback and (mic.name == caixa.name or caixa.name in mic.name):
+            return mic
+    return sc.get_microphone(caixa.name, include_loopback=True)
+
+
+def thread_descoberta(estado: Estado) -> None:
+    """O celular manda HELLO em broadcast; a gente aprende o IP dele."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("", PORTA_DESCOBERTA))
+    sock.settimeout(1.0)
+    while not estado.parar.is_set():
+        try:
+            dados, endereco = sock.recvfrom(1024)
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+        if dados.startswith(HELLO):
+            if estado.celular_ip != endereco[0]:
+                estado.celular_ip = endereco[0]
+                print(f"\nCelular encontrado: {endereco[0]}")
+            sock.sendto(OK + b" " + socket.gethostname().encode(), endereco)
+    sock.close()
+
+
+def thread_som_pc(estado: Estado, trecho: str = "") -> None:
+    """Captura o som do Windows e manda para o celular."""
+    inicializar_com()
+    caixa = escolher_caixa(trecho)
+    loopback = loopback_da_caixa(caixa)
+    print(f"PC -> celular: ouvindo '{caixa.name}' ({TAXA} Hz, 2 canais)")
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    seq = 0
+    # 2 canais sempre: WASAPI grava lixo se pedir 1 canal so.
+    with loopback.recorder(samplerate=TAXA, channels=2,
+                           blocksize=FRAMES_POR_PACOTE) as gravador:
+        while not estado.parar.is_set():
+            dados = gravador.record(numframes=FRAMES_POR_PACOTE)
+            pcm = (np.clip(dados, -1.0, 1.0) * 32767).astype("<i2").tobytes()
+            estado.pacotes_capturados += 1
+            if estado.celular_ip:
+                pacote = HEADER.pack(MAGIC, seq, TAXA, 2, 0, FRAMES_POR_PACOTE) + pcm
+                sock.sendto(pacote, (estado.celular_ip, PORTA_SOM_PC))
+                estado.pacotes_som += 1
+            seq = (seq + 1) & 0xFFFFFFFF
+    sock.close()
+
+
+def reamostrar_mono(pcm: bytes, taxa_origem: int, taxa_destino: int) -> bytes:
+    """Reamostragem linear simples (mono 16-bit), so quando as taxas diferem."""
+    if taxa_origem == taxa_destino:
+        return pcm
+    amostras = struct.unpack(f"<{len(pcm) // 2}h", pcm)
+    total_saida = max(1, int(len(amostras) * taxa_destino / taxa_origem))
+    saida = []
+    for i in range(total_saida):
+        pos = i * taxa_origem / taxa_destino
+        base = int(pos)
+        frac = pos - base
+        atual = amostras[min(base, len(amostras) - 1)]
+        proxima = amostras[min(base + 1, len(amostras) - 1)]
+        saida.append(int(atual + (proxima - atual) * frac))
+    return struct.pack(f"<{len(saida)}h", *saida)
+
+
+def thread_mic_celular(estado: Estado) -> None:
+    """Recebe o microfone do celular e toca no CABLE Input (ou na caixa)."""
+    inicializar_com()
+    caixas = sc.all_speakers()
+    cabo = next((c for c in caixas if "cable input" in c.name.lower()), None)
+    if cabo is not None:
+        destino, eh_cabo = cabo, True
+    elif caixas:
+        try:
+            destino = sc.default_speaker()
+        except Exception:
+            destino = caixas[0]
+        eh_cabo = False
+    else:
+        raise RuntimeError("nenhuma caixa de som encontrada para tocar o microfone.")
+    # PC sem caixa/fone: o unico "alto-falante" e o cabo virtual, que ja e
+    # a fonte da captura. Tocar o microfone nele misturaria a voz no som
+    # capturado; entao recebe e conta, mas nao toca (falta o 2o virtual).
+    sem_tocar = eh_cabo and len(caixas) == 1
+    if sem_tocar:
+        print("Celular -> PC: so ha o cabo virtual (sem caixa/fone no PC). "
+              "Microfone recebido e contado, mas nao tocado para nao misturar "
+              "a voz no som capturado. Isso se resolve com um segundo "
+              "dispositivo virtual na etapa do microfone.")
+    elif eh_cabo:
+        print(f"Celular -> PC: microfone vai para '{destino.name}'. "
+              "No Discord/jogo escolha 'CABLE Output' como microfone.")
+    else:
+        print(f"Celular -> PC: VB-CABLE nao encontrado; tocando em '{destino.name}' "
+              "so para teste (pode dar eco). Instale o VB-CABLE para virar microfone.")
+
+    fila: "queue.Queue[bytes]" = queue.Queue(maxsize=12)  # ~120 ms de folga
+
+    def receber():
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("", PORTA_MIC_CELULAR))
+        sock.settimeout(1.0)
+        while not estado.parar.is_set():
+            try:
+                pacote, _ = sock.recvfrom(65535)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if len(pacote) <= HEADER.size or not pacote.startswith(MAGIC):
+                continue
+            _, _, taxa, canais, _, _ = HEADER.unpack(pacote[: HEADER.size])
+            pcm = pacote[HEADER.size :]
+            if canais == 2:  # fica so com o canal esquerdo
+                amostras = struct.unpack(f"<{len(pcm) // 2}h", pcm)
+                pcm = struct.pack(f"<{len(amostras[::2])}h", *amostras[::2])
+            pcm = reamostrar_mono(pcm, taxa, TAXA)
+            estado.pacotes_mic += 1
+            if fila.full():
+                try:
+                    fila.get_nowait()  # descarta o mais velho: atraso nao acumula
+                except queue.Empty:
+                    pass
+            fila.put(pcm)
+        sock.close()
+
+    threading.Thread(target=receber, daemon=True).start()
+    if sem_tocar:
+        while not estado.parar.is_set():
+            try:
+                fila.get(timeout=0.5)
+            except queue.Empty:
+                pass
+        return
+    silencio = np.zeros((FRAMES_POR_PACOTE, 2), dtype=np.float32)
+    with destino.player(samplerate=TAXA, channels=2,
+                        blocksize=FRAMES_POR_PACOTE) as tocador:
+        while not estado.parar.is_set():
+            try:
+                pcm = fila.get(timeout=0.5)
+            except queue.Empty:
+                tocador.play(silencio)  # mantem o cabo "vivo" sem travar
+                continue
+            mono = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+            tocador.play(np.column_stack([mono, mono]))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Audio PC <-> celular (Wi-Fi de casa)")
+    parser.add_argument("--celular", help="IP do celular (sem isso, espera ele se anunciar)")
+    parser.add_argument("--listar", action="store_true", help="lista dispositivos e sai")
+    parser.add_argument("--sem-mic", action="store_true", help="desliga celular -> PC")
+    parser.add_argument("--sem-som", action="store_true", help="desliga PC -> celular")
+    parser.add_argument("--dispositivo", default="",
+                        help="trecho do nome da saida para ouvir (ex.: Realtek)")
+    args = parser.parse_args()
+
+    if args.listar:
+        listar_dispositivos()
+        return 0
+
+    estado = Estado()
+    estado.celular_ip = args.celular
+    print("Audio PC <-> Celular")
+    print(f"IP deste PC na rede: {ip_local()}")
+    if estado.celular_ip:
+        print(f"Celular fixo: {estado.celular_ip}")
+    else:
+        print("Esperando o celular abrir o app na mesma Wi-Fi...")
+    print("Se o Windows perguntar do firewall, permita em rede privada.")
+    print("Ctrl+C para parar.\n")
+
+    def rodar_seguro(nome, funcao, *argumentos):
+        try:
+            funcao(*argumentos)
+        except Exception as erro:  # mostra o problema sem despejar traceback
+            print(f"\nErro em {nome}: {erro}")
+
+    threads = [threading.Thread(target=rodar_seguro,
+                                 args=("descoberta", thread_descoberta, estado), daemon=True)]
+    if not args.sem_som:
+        threads.append(threading.Thread(
+            target=rodar_seguro,
+            args=("PC -> celular", thread_som_pc, estado, args.dispositivo),
+            daemon=True))
+    if not args.sem_mic:
+        threads.append(threading.Thread(
+            target=rodar_seguro,
+            args=("celular -> PC", thread_mic_celular, estado),
+            daemon=True))
+    for t in threads:
+        t.start()
+
+    try:
+        while True:
+            time.sleep(2)
+            captura = "capturando" if estado.pacotes_capturados else "esperando som"
+            mic = "ligado" if estado.pacotes_mic else "esperando celular"
+            print(f"\rPC: {captura} ({estado.pacotes_capturados} capturados, "
+                  f"{estado.pacotes_som} enviados) | "
+                  f"mic->PC: {mic} ({estado.pacotes_mic} pacotes)   ", end="", flush=True)
+    except KeyboardInterrupt:
+        print("\nParando...")
+        estado.parar.set()
+        time.sleep(0.3)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
