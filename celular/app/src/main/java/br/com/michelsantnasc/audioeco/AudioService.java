@@ -223,10 +223,10 @@ public class AudioService extends Service {
                 } catch (InterruptedException e) {
                     break;
                 }
-                // 5 min conectado sem som nenhum: pausa sozinho e solta
+                // 55 min conectado sem som nenhum: pausa sozinho e solta
                 // o PC pra suspender (captura aberta segura o Windows).
                 if (ouvindo && ultimoSom > 0
-                        && System.currentTimeMillis() - ultimoSom > 5 * 60_000) {
+                        && System.currentTimeMillis() - ultimoSom > 55 * 60_000) {
                     ouvindo = false;
                     pausadoPorSilencio = true;
                     mostrarNotificacao();
