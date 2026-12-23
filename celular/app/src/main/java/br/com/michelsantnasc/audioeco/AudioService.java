@@ -250,6 +250,7 @@ public class AudioService extends Service {
             long perdidosAntes = 0;
             int janelasLimpas = 0;
             long ultimaTroca = 0;
+            int ciclosWidget = 0;
             while (ativo) {
                 try {
                     Thread.sleep(5000);
@@ -263,6 +264,12 @@ public class AudioService extends Service {
                     ouvindo = false;
                     pausadoPorSilencio = true;
                     mostrarNotificacao();
+                    AudioWidget.atualizar(AudioService.this);
+                }
+                // Bateria do fone Bluetooth: reler a cada 30 s, o aviso
+                // do sistema nem sempre chega (MIUI).
+                if (++ciclosWidget >= 6) {
+                    ciclosWidget = 0;
                     AudioWidget.atualizar(AudioService.this);
                 }
                 if (!"auto".equals(qualidade)) {

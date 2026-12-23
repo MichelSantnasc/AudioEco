@@ -318,6 +318,22 @@ public class MainActivity extends Activity {
                 new String[] {"android.permission.BLUETOOTH_CONNECT"}, 8);
     }
 
+    /** Volume do celular de verdade (acima de 100% mostra o ganho do PC). */
+    private int volumeMostrado() {
+        if (AudioService.volumePct > 100) return AudioService.volumePct;
+        try {
+            android.media.AudioManager am = (android.media.AudioManager)
+                    getSystemService(AUDIO_SERVICE);
+            int maximo = am.getStreamMaxVolume(
+                    android.media.AudioManager.STREAM_MUSIC);
+            int atual = am.getStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC);
+            if (maximo > 0) return atual * 100 / maximo;
+        } catch (Exception ignored) {
+        }
+        return AudioService.volumePct;
+    }
+
     private void atualizarTela() {
         if (botaoBluetooth != null) {
             botaoBluetooth.setVisibility(
@@ -339,7 +355,7 @@ public class MainActivity extends Activity {
                 ? "Tocando em " + AudioService.qualidadeEfetiva
                         + "  •  perdidos: " + AudioService.pacotesPerdidos
                         + "  •  reserva: " + AudioService.bufferMs + " ms"
-                        + "  •  volume: " + AudioService.volumePct + "%"
+                        + "  •  volume: " + volumeMostrado() + "%"
                 : "Toque para ouvir o PC");
         int largura = (int) (dp(260) * Math.min(1f, AudioService.nivel));
         FrameLayout.LayoutParams p =
