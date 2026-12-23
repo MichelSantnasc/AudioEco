@@ -434,7 +434,13 @@ def rodar_bandeja(estado: Estado) -> bool:
                               font=("Segoe UI", 16, "bold"))
             rotulo.pack(pady=(10, 0))
 
+            aberto = {"agora": True}
+
             def mudou(valor):
+                # Abrir a janela nao manda nada: so o arrastar do usuario.
+                if aberto["agora"]:
+                    aberto["agora"] = False
+                    return
                 estado.volume_celular = int(float(valor))
                 rotulo.config(text=f"{estado.volume_celular}%")
                 enviar_volume()
