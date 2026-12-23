@@ -196,9 +196,20 @@ public class AudioService extends Service {
                         if (texto.startsWith("AUDIO_PC_OK")) {
                             ipPc = pacote.getAddress();
                             ultimoContatoPc = System.currentTimeMillis();
-                            String[] partes = texto.split(" ", 2);
-                            String nome = partes.length > 1 ? partes[1].trim()
-                                    : ipPc.getHostAddress();
+                            String resto = texto.substring("AUDIO_PC_OK".length()).trim();
+                            for (String parte : resto.split(" ")) {
+                                if (parte.startsWith("volume=")) {
+                                    try {
+                                        int pct = Integer.parseInt(
+                                                parte.substring("volume=".length()));
+                                        volume = Math.max(0,
+                                                Math.min(200, pct)) / 100f;
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                            }
+                            String nome = resto.replaceAll(" volume=\\d+", "").trim();
+                            if (nome.isEmpty()) nome = ipPc.getHostAddress();
                             if (!nome.equals(nomePc)) {
                                 nomePc = nome;
                                 mostrarNotificacao(); // texto acompanha a conexao

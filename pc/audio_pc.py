@@ -193,7 +193,9 @@ def thread_descoberta(estado: Estado) -> None:
                 estado.celular_ip = endereco[0]
                 print(f"\nCelular encontrado: {endereco[0]}")
             try:
-                sock.sendto(OK + b" " + socket.gethostname().encode(), endereco)
+                sock.sendto(OK + b" " + socket.gethostname().encode()
+                            + f" volume={estado.volume_celular}".encode(),
+                            endereco)
             except OSError:
                 pass
     sock.close()
