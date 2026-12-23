@@ -184,19 +184,25 @@ def thread_descoberta(estado: Estado) -> None:
             break
         if dados.startswith(HELLO):
             for parte in dados.decode("utf-8", "ignore").split():
+                if parte.startswith("volume="):
+                    try:
+                        estado.volume_reportado = max(
+                            0, min(100, int(parte.split("=", 1)[1])))
+                    except ValueError:
+                        pass
                 if parte.startswith("qualidade="):
                     pedida = parte.split("=", 1)[1]
                     if pedida in QUALIDADES and pedida != estado.qualidade:
                         estado.qualidade = pedida
                         print(f"\nQualidade pedida pelo app: {pedida}")
+            if time.time() - estado.ultimo_hello > 8:
+                estado.volume_celular = None  # reconectou: celular manda
             estado.ultimo_hello = time.time()
             if estado.celular_ip != endereco[0]:
                 estado.celular_ip = endereco[0]
                 print(f"\nCelular encontrado: {endereco[0]}")
             try:
-                sock.sendto(OK + b" " + socket.gethostname().encode()
-                            + (f" volume={estado.volume_celular}".encode()
-                           if estado.volume_celular is not None else b""),
+                sock.sendto(OK + b" " + socket.gethostname().encode(),
                             endereco)
             except OSError:
                 pass
