@@ -446,7 +446,8 @@ public class AudioService extends Service {
      *  e acima de 100% amplifica dentro do app. */
     private void aplicarVolume(int pct) {
         pct = Math.max(0, Math.min(200, pct));
-        volume = pct / 100f;
+        // Ate 100% quem manda e o volume do celular; acima, ganho no app.
+        volume = pct <= 100 ? 1f : pct / 100f;
         try {
             android.media.AudioManager audio = (android.media.AudioManager)
                     getSystemService(AUDIO_SERVICE);
