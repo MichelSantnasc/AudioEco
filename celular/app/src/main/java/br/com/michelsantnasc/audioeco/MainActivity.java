@@ -16,7 +16,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 /**
@@ -60,8 +59,34 @@ public class MainActivity extends Activity {
         LinearLayout tela = new LinearLayout(this);
         tela.setOrientation(LinearLayout.VERTICAL);
         tela.setGravity(Gravity.CENTER_HORIZONTAL);
-        tela.setBackgroundColor(FUNDO);
+        GradientDrawable fundo = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] {Color.rgb(15, 23, 42), Color.rgb(2, 6, 23)});
+        tela.setBackground(fundo);
         tela.setPadding(margem, margem, margem, margem);
+
+        LinearLayout logo = new LinearLayout(this);
+        logo.setOrientation(LinearLayout.HORIZONTAL);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(arredondado(CARTAO, dp(20)));
+        LinearLayout.LayoutParams logoParams =
+                new LinearLayout.LayoutParams(dp(72), dp(72));
+        logoParams.bottomMargin = dp(16);
+        logo.setLayoutParams(logoParams);
+        int[] alturas = {dp(18), dp(34), dp(24)};
+        int[] coresLogo = {ESMERALDA, Color.rgb(45, 212, 191), AZUL};
+        for (int i = 0; i < 3; i++) {
+            View barra = new View(this);
+            barra.setBackground(arredondado(coresLogo[i], dp(4)));
+            LinearLayout.LayoutParams bp =
+                    new LinearLayout.LayoutParams(dp(8), alturas[i]);
+            bp.leftMargin = dp(3);
+            bp.rightMargin = dp(3);
+            bp.gravity = Gravity.CENTER_VERTICAL;
+            barra.setLayoutParams(bp);
+            logo.addView(barra);
+        }
+        tela.addView(logo);
 
         TextView titulo = new TextView(this);
         titulo.setText("Audio Eco");
@@ -84,6 +109,8 @@ public class MainActivity extends Activity {
         estado.setTextSize(18);
         estado.setTextColor(TEXTO);
         estado.setGravity(Gravity.CENTER);
+        estado.setBackground(arredondado(CARTAO, dp(24)));
+        estado.setPadding(dp(18), dp(10), dp(18), dp(10));
         tela.addView(estado);
 
         // Barrinha verde que mexe com o som.
@@ -99,7 +126,11 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(10)));
         caixaBarra.addView(trilho);
         barraSom = new View(this);
-        barraSom.setBackground(arredondado(ESMERALDA, dp(6)));
+        GradientDrawable degradeBarra = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {ESMERALDA, Color.rgb(45, 212, 191), AZUL});
+        degradeBarra.setCornerRadius(dp(6));
+        barraSom.setBackground(degradeBarra);
         FrameLayout.LayoutParams barraParams =
                 new FrameLayout.LayoutParams(0, dp(10));
         barraParams.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
@@ -107,16 +138,28 @@ public class MainActivity extends Activity {
         caixaBarra.addView(barraSom);
         tela.addView(caixaBarra);
 
+        FrameLayout anel = new FrameLayout(this);
+        LinearLayout.LayoutParams anelParams =
+                new LinearLayout.LayoutParams(dp(152), dp(152));
+        anelParams.bottomMargin = dp(10);
+        anel.setLayoutParams(anelParams);
+        GradientDrawable desenhoAnel = new GradientDrawable();
+        desenhoAnel.setShape(GradientDrawable.OVAL);
+        desenhoAnel.setColor(Color.TRANSPARENT);
+        desenhoAnel.setStroke(dp(2), Color.rgb(51, 65, 85));
+        anel.setBackground(desenhoAnel);
+
         botaoPrincipal = new Button(this);
         botaoPrincipal.setTextSize(44);
         botaoPrincipal.setTextColor(Color.WHITE);
-        LinearLayout.LayoutParams botaoParams =
-                new LinearLayout.LayoutParams(dp(132), dp(132));
-        botaoParams.bottomMargin = dp(10);
+        FrameLayout.LayoutParams botaoParams =
+                new FrameLayout.LayoutParams(dp(132), dp(132));
+        botaoParams.gravity = Gravity.CENTER;
         botaoPrincipal.setLayoutParams(botaoParams);
         botaoPrincipal.setOnClickListener(
                 v -> alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo));
-        tela.addView(botaoPrincipal);
+        anel.addView(botaoPrincipal);
+        tela.addView(anel);
 
         detalhe = new TextView(this);
         detalhe.setTextSize(14);
@@ -125,46 +168,24 @@ public class MainActivity extends Activity {
         detalhe.setPadding(0, dp(6), 0, dp(24));
         tela.addView(detalhe);
 
-        TextView rotuloVolume = new TextView(this);
-        rotuloVolume.setText("Volume");
-        rotuloVolume.setTextColor(TEXTO_FRACO);
-        rotuloVolume.setGravity(Gravity.CENTER);
-        tela.addView(rotuloVolume);
 
-        SeekBar volume = new SeekBar(this);
-        volume.setMax(100);
-        int volumeSalvo = getSharedPreferences("audioeco", MODE_PRIVATE)
-                .getInt("volume", 100);
-        volume.setProgress(volumeSalvo);
-        AudioService.volume = volumeSalvo / 100f;
-        LinearLayout.LayoutParams volumeParams =
-                new LinearLayout.LayoutParams(dp(260), LinearLayout.LayoutParams.WRAP_CONTENT);
-        volumeParams.bottomMargin = dp(20);
-        volume.setLayoutParams(volumeParams);
-        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar barra, int progresso, boolean doUsuario) {
-                AudioService.volume = progresso / 100f;
-                if (doUsuario) {
-                    getSharedPreferences("audioeco", MODE_PRIVATE)
-                            .edit().putInt("volume", progresso).apply();
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar barra) { }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar barra) { }
-        });
-        tela.addView(volume);
+        LinearLayout cartaoQualidade = new LinearLayout(this);
+        cartaoQualidade.setOrientation(LinearLayout.VERTICAL);
+        cartaoQualidade.setGravity(Gravity.CENTER_HORIZONTAL);
+        cartaoQualidade.setBackground(arredondado(CARTAO, dp(20)));
+        cartaoQualidade.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams cartaoParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        cartaoQualidade.setLayoutParams(cartaoParams);
 
         TextView rotuloQualidade = new TextView(this);
         rotuloQualidade.setText("Qualidade (se falhar, diminui)");
         rotuloQualidade.setTextColor(TEXTO_FRACO);
         rotuloQualidade.setGravity(Gravity.CENTER);
         rotuloQualidade.setPadding(0, 0, 0, dp(10));
-        tela.addView(rotuloQualidade);
+        cartaoQualidade.addView(rotuloQualidade);
 
         LinearLayout linhaQualidade = new LinearLayout(this);
         linhaQualidade.setOrientation(LinearLayout.HORIZONTAL);
@@ -189,7 +210,8 @@ public class MainActivity extends Activity {
             });
             linhaQualidade.addView(botoesQualidade[i]);
         }
-        tela.addView(linhaQualidade);
+        cartaoQualidade.addView(linhaQualidade);
+        tela.addView(cartaoQualidade);
 
 
         botaoBluetooth = new Button(this);
@@ -301,7 +323,13 @@ public class MainActivity extends Activity {
                 ? "Conectado: " + AudioService.nomePc
                 : "Procurando o PC na Wi-Fi...");
         botaoPrincipal.setText(AudioService.ouvindo ? "❚❚" : "▶");
-        botaoPrincipal.setBackground(circulo(AudioService.ouvindo ? ESMERALDA : AZUL));
+        GradientDrawable degradeBotao = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                AudioService.ouvindo
+                        ? new int[] {Color.rgb(52, 211, 153), ESMERALDA}
+                        : new int[] {Color.rgb(96, 165, 250), AZUL});
+        degradeBotao.setShape(GradientDrawable.OVAL);
+        botaoPrincipal.setBackground(degradeBotao);
         detalhe.setText(AudioService.ouvindo
                 ? "Tocando em " + AudioService.qualidadeEfetiva
                         + "  •  perdidos: " + AudioService.pacotesPerdidos
@@ -318,7 +346,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < QUALIDADES.length; i++) {
             boolean escolhida = QUALIDADES[i].equals(AudioService.qualidade);
             botoesQualidade[i].setBackground(arredondado(
-                    escolhida ? AMBAR : CARTAO, dp(24)));
+                    escolhida ? AMBAR : Color.rgb(30, 41, 59), dp(24)));
             botoesQualidade[i].setTextColor(escolhida ? FUNDO : TEXTO);
         }
     }
