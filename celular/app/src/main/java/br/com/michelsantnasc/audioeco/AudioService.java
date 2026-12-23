@@ -181,6 +181,18 @@ public class AudioService extends Service {
                         DatagramPacket pacote = new DatagramPacket(buffer, buffer.length);
                         socketDescoberta.receive(pacote);
                         String texto = new String(pacote.getData(), 0, pacote.getLength(), "UTF-8");
+                        if (texto.startsWith("AUDIO_PC_VOLUME")) {
+                            // Volume mandado pelo programinha do PC (0 a 200).
+                            try {
+                                int pct = Integer.parseInt(
+                                        texto.substring("AUDIO_PC_VOLUME".length()).trim());
+                                volume = Math.max(0, Math.min(200, pct)) / 100f;
+                                getSharedPreferences("audioeco", MODE_PRIVATE)
+                                        .edit().putInt("volume",
+                                                Math.min(100, Math.max(0, pct))).apply();
+                            } catch (Exception ignored) {
+                            }
+                        }
                         if (texto.startsWith("AUDIO_PC_OK")) {
                             ipPc = pacote.getAddress();
                             ultimoContatoPc = System.currentTimeMillis();
@@ -386,7 +398,8 @@ public class AudioService extends Service {
                     // Deriva: reserva cheia demais tira 1 frame; vazia repete 1.
                     int naFila;
                     synchronized (trava) { naFila = fila.size(); }
-                    tocador.setVolume(volume);
+                    tocador.setVolume(Math.min(1f, volume));
+                    if (volume > 1f) pcm = amplificar(pcm, volume);
                     int frameBytes = canaisAtual * 2;
                     if (naFila > alvoPacotes() + 3 && pcm.length > frameBytes * 2) {
                         tocador.write(pcm, frameBytes, pcm.length - frameBytes);
@@ -407,6 +420,19 @@ public class AudioService extends Service {
                 }
             }
         }, "ouvir-toca").start();
+    }
+
+    /** Ganho acima de 100%: multiplica as amostras com teto (pode distorcer). */
+    private static byte[] amplificar(byte[] pcm, float ganho) {
+        byte[] saida = new byte[pcm.length];
+        for (int i = 0; i + 1 < pcm.length; i += 2) {
+            int amostra = (pcm[i] & 0xFF) | (pcm[i + 1] << 8);
+            int ampliada = Math.round(amostra * ganho);
+            ampliada = Math.max(-32768, Math.min(32767, ampliada));
+            saida[i] = (byte) (ampliada & 0xFF);
+            saida[i + 1] = (byte) ((ampliada >> 8) & 0xFF);
+        }
+        return saida;
     }
 
     private static AudioTrack criarTocador(int taxa, int canais) {

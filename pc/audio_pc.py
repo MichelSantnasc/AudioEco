@@ -104,6 +104,7 @@ class Estado:
     def __init__(self):
         self.celular_ip = None
         self.ultimo_hello = 0.0  # ultimo anuncio do celular
+        self.volume_celular = 100  # % mandado pro app (ate 200)
         self.qualidade = "alta"
         self.parar = threading.Event()
         self.pacotes_som = 0         # enviados ao celular
@@ -395,10 +396,31 @@ def rodar_bandeja(estado: Estado) -> bool:
         estado.parar.set()
         icone.stop()
 
+    def mandar_volume(delta):
+        def acao(_icone=None, _item=None):
+            estado.volume_celular = max(
+                0, min(200, estado.volume_celular + delta))
+            if estado.celular_ip:
+                try:
+                    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    sock.sendto(
+                        f"AUDIO_PC_VOLUME {estado.volume_celular}".encode(),
+                        (estado.celular_ip, PORTA_DESCOBERTA))
+                    sock.close()
+                except OSError:
+                    pass
+        return acao
+
+    def rotulo_volume(_item=None):
+        return f"Volume do celular: {estado.volume_celular}%"
+
     icone = pystray.Icon(
         "AudioEco", imagem, "Audio Eco",
         menu=pystray.Menu(
             pystray.MenuItem(status, None, enabled=False),
+            pystray.MenuItem(rotulo_volume, None, enabled=False),
+            pystray.MenuItem("Volume +10", mandar_volume(10)),
+            pystray.MenuItem("Volume -10", mandar_volume(-10)),
             pystray.MenuItem("Sair", sair),
         ))
     icone.run()
