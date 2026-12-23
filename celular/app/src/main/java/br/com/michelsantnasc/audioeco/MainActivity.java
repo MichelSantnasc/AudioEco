@@ -306,6 +306,7 @@ public class MainActivity extends Activity {
                 ? "Tocando em " + AudioService.qualidadeEfetiva
                         + "  •  perdidos: " + AudioService.pacotesPerdidos
                         + "  •  reserva: " + AudioService.bufferMs + " ms"
+                        + "  •  volume: " + Math.round(AudioService.volume * 100) + "%"
                 : "Toque para ouvir o PC");
         int largura = (int) (dp(260) * Math.min(1f, AudioService.nivel));
         FrameLayout.LayoutParams p =

@@ -398,20 +398,49 @@ def rodar_bandeja(estado: Estado) -> bool:
         estado.parar.set()
         icone.stop()
 
+    def enviar_volume():
+        if estado.celular_ip:
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                sock.sendto(
+                    f"AUDIO_PC_VOLUME {estado.volume_celular}".encode(),
+                    (estado.celular_ip, PORTA_DESCOBERTA))
+                sock.close()
+            except OSError:
+                pass
+
     def mandar_volume(delta):
         def acao(_icone=None, _item=None):
             estado.volume_celular = max(
                 0, min(200, estado.volume_celular + delta))
-            if estado.celular_ip:
-                try:
-                    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                    sock.sendto(
-                        f"AUDIO_PC_VOLUME {estado.volume_celular}".encode(),
-                        (estado.celular_ip, PORTA_DESCOBERTA))
-                    sock.close()
-                except OSError:
-                    pass
+            enviar_volume()
         return acao
+
+    def abrir_barra_volume(_icone=None, _item=None):
+        def janela():
+            try:
+                import tkinter as tk
+            except ImportError:
+                return
+            raiz = tk.Tk()
+            raiz.title("Audio Eco — volume do celular")
+            raiz.resizable(False, False)
+            rotulo = tk.Label(raiz, text=f"{estado.volume_celular}%",
+                              font=("Segoe UI", 16, "bold"))
+            rotulo.pack(pady=(10, 0))
+
+            def mudou(valor):
+                estado.volume_celular = int(float(valor))
+                rotulo.config(text=f"{estado.volume_celular}%")
+                enviar_volume()
+
+            barra = tk.Scale(raiz, from_=0, to=200, orient="horizontal",
+                             length=320, showvalue=False, command=mudou)
+            barra.set(estado.volume_celular)
+            barra.pack(padx=16, pady=12)
+            raiz.mainloop()
+
+        threading.Thread(target=janela, daemon=True).start()
 
     def rotulo_volume(_item=None):
         return f"Volume do celular: {estado.volume_celular}%"
@@ -421,6 +450,7 @@ def rodar_bandeja(estado: Estado) -> bool:
         menu=pystray.Menu(
             pystray.MenuItem(status, None, enabled=False),
             pystray.MenuItem(rotulo_volume, None, enabled=False),
+            pystray.MenuItem("Volume do celular...", abrir_barra_volume),
             pystray.MenuItem("Volume +10", mandar_volume(10)),
             pystray.MenuItem("Volume -10", mandar_volume(-10)),
             pystray.MenuItem("Sair", sair),
@@ -466,6 +496,15 @@ def main() -> int:
             funcao(*argumentos)
         except Exception as erro:  # mostra o problema sem despejar traceback
             print(f"\nErro em {nome}: {erro}")
+
+    # Uma copia so: segunda abertura sai na hora (duas copias brigam
+    # pelo volume e pela captura).
+    trava = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        trava.bind(("127.0.0.1", 50007))
+    except OSError:
+        print("Audio Eco ja esta aberto (bandeja perto do relogio).")
+        return 0
 
     threads = [threading.Thread(target=rodar_seguro,
                                  args=("descoberta", thread_descoberta, estado), daemon=True)]
