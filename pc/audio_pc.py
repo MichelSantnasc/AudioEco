@@ -475,6 +475,15 @@ def rodar_bandeja(estado: Estado) -> bool:
             pystray.MenuItem("Volume -10", mandar_volume(-10)),
             pystray.MenuItem("Sair", sair),
         ))
+    def redesenhar_menu():
+        while not estado.parar.is_set():
+            time.sleep(2)
+            try:
+                icone.update_menu()
+            except Exception:
+                pass
+
+    threading.Thread(target=redesenhar_menu, daemon=True).start()
     icone.run()
     return True
 
