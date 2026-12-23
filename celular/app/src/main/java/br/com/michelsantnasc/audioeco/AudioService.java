@@ -186,10 +186,7 @@ public class AudioService extends Service {
                             try {
                                 int pct = Integer.parseInt(
                                         texto.substring("AUDIO_PC_VOLUME".length()).trim());
-                                volume = Math.max(0, Math.min(200, pct)) / 100f;
-                                getSharedPreferences("audioeco", MODE_PRIVATE)
-                                        .edit().putInt("volume",
-                                                Math.min(100, Math.max(0, pct))).apply();
+                                aplicarVolume(pct);
                             } catch (Exception ignored) {
                             }
                         }
@@ -202,8 +199,7 @@ public class AudioService extends Service {
                                     try {
                                         int pct = Integer.parseInt(
                                                 parte.substring("volume=".length()));
-                                        volume = Math.max(0,
-                                                Math.min(200, pct)) / 100f;
+                                        aplicarVolume(pct);
                                     } catch (Exception ignored) {
                                     }
                                 }
@@ -444,6 +440,25 @@ public class AudioService extends Service {
             saida[i + 1] = (byte) ((ampliada >> 8) & 0xFF);
         }
         return saida;
+    }
+
+    /** Volume vindo do PC: mexe no volume de midia do celular (0-100%)
+     *  e acima de 100% amplifica dentro do app. */
+    private void aplicarVolume(int pct) {
+        pct = Math.max(0, Math.min(200, pct));
+        volume = pct / 100f;
+        try {
+            android.media.AudioManager audio = (android.media.AudioManager)
+                    getSystemService(AUDIO_SERVICE);
+            int maximo = audio.getStreamMaxVolume(
+                    android.media.AudioManager.STREAM_MUSIC);
+            int alvo = Math.round(Math.min(pct, 100) / 100f * maximo);
+            audio.setStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC, alvo, 0);
+        } catch (Exception ignored) {
+        }
+        getSharedPreferences("audioeco", MODE_PRIVATE)
+                .edit().putInt("volume", Math.min(100, pct)).apply();
     }
 
     private static AudioTrack criarTocador(int taxa, int canais) {
