@@ -440,6 +440,8 @@ def main() -> int:
                         help="trecho do nome da saida para ouvir (ex.: Realtek)")
     parser.add_argument("--bandeja", action="store_true",
                         help="sem janela: icone na bandeja do Windows")
+    parser.add_argument("--terminal", action="store_true",
+                        help="forca o terminal (o .exe vai pra bandeja sozinho)")
     args = parser.parse_args()
 
     if args.listar:
@@ -478,7 +480,10 @@ def main() -> int:
     for t in threads:
         t.start()
 
-    if args.bandeja:
+    # O .exe (sem console) mora na bandeja por padrao; --terminal forca texto.
+    quer_bandeja = args.bandeja or (
+        getattr(sys, "frozen", False) and not args.terminal)
+    if quer_bandeja:
         if rodar_bandeja(estado):
             estado.parar.set()
             return 0
