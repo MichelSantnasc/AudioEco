@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private Button botaoBluetooth;
     private final Button[] botoesQualidade = new Button[4];
     private static final String[] QUALIDADES = {"auto", "alta", "media", "baixa"};
-    private static final String[] ROTULOS = {"Auto", "Alta", "Media", "Baixa"};
+    private static final String[] ROTULOS = {"Auto", "Alta", "Média", "Baixa"};
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private float densidade;
 
@@ -190,15 +190,20 @@ public class MainActivity extends Activity {
         LinearLayout linhaQualidade = new LinearLayout(this);
         linhaQualidade.setOrientation(LinearLayout.HORIZONTAL);
         linhaQualidade.setGravity(Gravity.CENTER);
+        linhaQualidade.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         AudioService.qualidade = getSharedPreferences("audioeco", MODE_PRIVATE)
                 .getString("qualidade", "auto");
         for (int i = 0; i < QUALIDADES.length; i++) {
             final String q = QUALIDADES[i];
             botoesQualidade[i] = new Button(this);
             botoesQualidade[i].setText(ROTULOS[i]);
-            botoesQualidade[i].setTextSize(16);
+            botoesQualidade[i].setTextSize(15);
+            botoesQualidade[i].setAllCaps(false);
+            botoesQualidade[i].setPadding(0, 0, 0, 0);
             LinearLayout.LayoutParams p =
-                    new LinearLayout.LayoutParams(dp(76), dp(48));
+                    new LinearLayout.LayoutParams(0, dp(48), 1f);
             p.leftMargin = dp(5);
             p.rightMargin = dp(5);
             botoesQualidade[i].setLayoutParams(p);
