@@ -59,7 +59,8 @@ public class AudioService extends Service {
     // Qualidade valendo agora (no manual e igual a escolha).
     public static volatile String qualidadeEfetiva = "alta";
     public static volatile float nivel = 0f;   // forca do som agora (0 a 1)
-    public static volatile float volume = 1f;  // volume escolhido na tela
+    public static volatile float volume = 1f;  // ganho interno (>100% do PC)
+    public static volatile int volumePct = 100;  // volume mostrado na tela
     private static volatile int taxaAtual = 48000;
     private static volatile int canaisAtual = 2;
 
@@ -459,6 +460,7 @@ public class AudioService extends Service {
      *  e acima de 100% amplifica dentro do app. */
     private void aplicarVolume(int pct) {
         pct = Math.max(0, Math.min(200, pct));
+        volumePct = pct;
         // Ate 100% quem manda e o volume do celular; acima, ganho no app.
         volume = pct <= 100 ? 1f : pct / 100f;
         try {
