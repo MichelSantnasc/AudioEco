@@ -104,7 +104,8 @@ class Estado:
     def __init__(self):
         self.celular_ip = None
         self.ultimo_hello = 0.0  # ultimo anuncio do celular
-        self.volume_celular = 100  # % mandado pro app (ate 200)
+        self.volume_celular = None  # None = ainda nao mexeu; celular manda
+        self.volume_reportado = 100  # volume que o celular contou no hello
         self.qualidade = "alta"
         self.parar = threading.Event()
         self.pacotes_som = 0         # enviados ao celular
@@ -194,7 +195,8 @@ def thread_descoberta(estado: Estado) -> None:
                 print(f"\nCelular encontrado: {endereco[0]}")
             try:
                 sock.sendto(OK + b" " + socket.gethostname().encode()
-                            + f" volume={estado.volume_celular}".encode(),
+                            + (f" volume={estado.volume_celular}".encode()
+                           if estado.volume_celular is not None else b""),
                             endereco)
             except OSError:
                 pass
@@ -411,8 +413,10 @@ def rodar_bandeja(estado: Estado) -> bool:
 
     def mandar_volume(delta):
         def acao(_icone=None, _item=None):
-            estado.volume_celular = max(
-                0, min(200, estado.volume_celular + delta))
+            atual = estado.volume_celular
+            if atual is None:
+                atual = estado.volume_reportado
+            estado.volume_celular = max(0, min(200, atual + delta))
             enviar_volume()
         return acao
 
@@ -425,7 +429,8 @@ def rodar_bandeja(estado: Estado) -> bool:
             raiz = tk.Tk()
             raiz.title("Audio Eco — volume do celular")
             raiz.resizable(False, False)
-            rotulo = tk.Label(raiz, text=f"{estado.volume_celular}%",
+            inicial = estado.volume_celular or estado.volume_reportado
+            rotulo = tk.Label(raiz, text=f"{inicial}%",
                               font=("Segoe UI", 16, "bold"))
             rotulo.pack(pady=(10, 0))
 
@@ -436,14 +441,17 @@ def rodar_bandeja(estado: Estado) -> bool:
 
             barra = tk.Scale(raiz, from_=0, to=200, orient="horizontal",
                              length=320, showvalue=False, command=mudou)
-            barra.set(estado.volume_celular)
+            barra.set(inicial)
             barra.pack(padx=16, pady=12)
             raiz.mainloop()
 
         threading.Thread(target=janela, daemon=True).start()
 
     def rotulo_volume(_item=None):
-        return f"Volume do celular: {estado.volume_celular}%"
+        atual = estado.volume_celular
+        if atual is None:
+            atual = estado.volume_reportado
+        return f"Volume do celular: {atual}%"
 
     icone = pystray.Icon(
         "AudioEco", imagem, "Audio Eco",

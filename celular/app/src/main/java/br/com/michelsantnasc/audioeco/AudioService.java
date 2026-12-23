@@ -170,7 +170,20 @@ public class AudioService extends Service {
                     if (ouvindo && agora - ultimoHello > 2000) {
                         ultimoHello = agora;
                         try {
-                            byte[] hello = ("AUDIO_PC_HELLO qualidade=" + qualidadeEfetiva)
+                            int volCelular = 100;
+                            try {
+                                android.media.AudioManager am =
+                                        (android.media.AudioManager)
+                                                getSystemService(AUDIO_SERVICE);
+                                int maximo = am.getStreamMaxVolume(
+                                        android.media.AudioManager.STREAM_MUSIC);
+                                int atual = am.getStreamVolume(
+                                        android.media.AudioManager.STREAM_MUSIC);
+                                if (maximo > 0) volCelular = atual * 100 / maximo;
+                            } catch (Exception ignored) {
+                            }
+                            byte[] hello = ("AUDIO_PC_HELLO qualidade=" + qualidadeEfetiva
+                                    + " volume=" + volCelular)
                                     .getBytes("UTF-8");
                             socketDescoberta.send(new DatagramPacket(
                                     hello, hello.length, broadcast, PORTA_DESCOBERTA));
