@@ -218,6 +218,25 @@ public class MainActivity extends Activity {
         tela.addView(linhaAcoes);
 
 
+        Button botaoRemoto = new Button(this);
+        botaoRemoto.setText("🖱 Remoto");
+        botaoRemoto.setTextSize(17);
+        botaoRemoto.setAllCaps(false);
+        botaoRemoto.setTextColor(Color.WHITE);
+        GradientDrawable degradeRemoto = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {ESMERALDA, AZUL});
+        degradeRemoto.setCornerRadius(dp(24));
+        botaoRemoto.setBackground(degradeRemoto);
+        LinearLayout.LayoutParams remotoParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
+        remotoParams.bottomMargin = dp(20);
+        botaoRemoto.setLayoutParams(remotoParams);
+        botaoRemoto.setOnClickListener(v -> startActivity(
+                new Intent(this, ControleActivity.class)));
+        tela.addView(botaoRemoto);
+
         LinearLayout cartaoQualidade = new LinearLayout(this);
         cartaoQualidade.setOrientation(LinearLayout.VERTICAL);
         cartaoQualidade.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -280,54 +299,6 @@ public class MainActivity extends Activity {
         botaoBluetooth.setOnClickListener(v -> pedirBluetooth());
         tela.addView(botaoBluetooth);
 
-        LinearLayout pilula = new LinearLayout(this);
-        pilula.setOrientation(LinearLayout.HORIZONTAL);
-        pilula.setBackground(arredondado(CARTAO, 0));
-        pilula.setPadding(dp(6), dp(6), dp(6), dp(6));
-        android.widget.FrameLayout.LayoutParams pilulaParams =
-                new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(56));
-        pilulaParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        pilulaParams.bottomMargin = 0;
-        pilula.setLayoutParams(pilulaParams);
-
-        Button pilulaAudio = new Button(this);
-        pilulaAudio.setText("Áudio");
-        pilulaAudio.setTextSize(16);
-        pilulaAudio.setAllCaps(false);
-        pilulaAudio.setTextColor(Color.WHITE);
-        GradientDrawable degradePilula = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] {ESMERALDA, AZUL});
-        degradePilula.setCornerRadius(dp(22));
-        pilulaAudio.setBackground(degradePilula);
-        pilulaAudio.setLayoutParams(new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.MATCH_PARENT, 1f));
-        pilula.addView(pilulaAudio);
-
-        Button pilulaRemoto = new Button(this);
-        pilulaRemoto.setText("Remoto");
-        pilulaRemoto.setTextSize(16);
-        pilulaRemoto.setAllCaps(false);
-        pilulaRemoto.setTextColor(TEXTO_FRACO);
-        pilulaRemoto.setBackground(arredondado(Color.TRANSPARENT, dp(22)));
-        pilulaRemoto.setLayoutParams(new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.MATCH_PARENT, 1f));
-        pilulaRemoto.setOnClickListener(v -> startActivity(
-                new Intent(this, ControleActivity.class)));
-        pilula.addView(pilulaRemoto);
-
-        tela.setPadding(margem, margem, margem, dp(110));
-        android.widget.ScrollView rolagem =
-                new android.widget.ScrollView(this);
-        rolagem.addView(tela);
-        android.widget.FrameLayout raiz =
-                new android.widget.FrameLayout(this);
-        GradientDrawable fundoRaiz = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[] {Color.rgb(15, 23, 42), Color.rgb(2, 6, 23)});
-        raiz.setBackground(fundoRaiz);
-        raiz.addView(rolagem);
-        raiz.addView(pilula);
         setContentView(raiz);
 
         if (Build.VERSION.SDK_INT >= 33
