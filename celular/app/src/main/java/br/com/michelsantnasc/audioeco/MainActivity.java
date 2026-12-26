@@ -284,9 +284,10 @@ public class MainActivity extends Activity {
         pilula.setOrientation(LinearLayout.HORIZONTAL);
         pilula.setBackground(arredondado(CARTAO, dp(28)));
         pilula.setPadding(dp(6), dp(6), dp(6), dp(6));
-        LinearLayout.LayoutParams pilulaParams =
-                new LinearLayout.LayoutParams(dp(280), dp(64));
-        pilulaParams.topMargin = dp(22);
+        android.widget.FrameLayout.LayoutParams pilulaParams =
+                new android.widget.FrameLayout.LayoutParams(dp(280), dp(64));
+        pilulaParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        pilulaParams.bottomMargin = dp(18);
         pilula.setLayoutParams(pilulaParams);
 
         Button pilulaAudio = new Button(this);
@@ -314,9 +315,20 @@ public class MainActivity extends Activity {
         pilulaRemoto.setOnClickListener(v -> startActivity(
                 new Intent(this, ControleActivity.class)));
         pilula.addView(pilulaRemoto);
-        tela.addView(pilula);
 
-        setContentView(tela);
+        tela.setPadding(margem, margem, margem, dp(110));
+        android.widget.ScrollView rolagem =
+                new android.widget.ScrollView(this);
+        rolagem.addView(tela);
+        android.widget.FrameLayout raiz =
+                new android.widget.FrameLayout(this);
+        GradientDrawable fundoRaiz = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] {Color.rgb(15, 23, 42), Color.rgb(2, 6, 23)});
+        raiz.setBackground(fundoRaiz);
+        raiz.addView(rolagem);
+        raiz.addView(pilula);
+        setContentView(raiz);
 
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)

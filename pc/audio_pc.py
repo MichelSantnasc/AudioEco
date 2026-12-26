@@ -229,7 +229,11 @@ def executar_comando(texto: str) -> None:
             codigos = {"ENTER": 0x0D, "ESC": 0x1B, "ESPACO": 0x20,
                        "APAGAR": 0x08, "TAB": 0x09, "F11": 0x7A,
                        "CIMA": 0x26, "BAIXO": 0x28, "ESQUERDA": 0x25,
-                       "DIREITA": 0x27, "ALT_TAB": None}
+                       "DIREITA": 0x27, "ALT_TAB": None,
+                       "WIN": 0x5B, "CTRL": 0x11, "SHIFT": 0x10, "ALT": 0x12,
+                       "MIDIA_PLAY": 0xB3, "MIDIA_PROXIMA": 0xB0,
+                       "MIDIA_ANTERIOR": 0xB1, "MIDIA_MUDO": 0xAD,
+                       "MIDIA_VOLUME": 0xAF}
             if resto == "ALT_TAB":
                 _enviar_entrada([(1, (0x12, 0, 0, 0, None)),
                                  (1, (0x09, 0, 0, 0, None)),
