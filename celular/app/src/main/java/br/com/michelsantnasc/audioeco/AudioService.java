@@ -82,7 +82,7 @@ public class AudioService extends Service {
     private static final int CABECALHO = 16;
 
     private volatile boolean ativo = false;
-    private volatile InetAddress ipPc = null;
+    public static volatile InetAddress ipPc = null;
     private volatile long ultimoContatoPc = 0;
     private volatile long ultimoSom = 0; // ultimo pacote com som de verdade
     private volatile boolean pausadoPorSilencio = false;

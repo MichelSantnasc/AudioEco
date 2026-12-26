@@ -169,6 +169,99 @@ def loopback_da_caixa(caixa):
     return sc.get_microphone(caixa.name, include_loopback=True)
 
 
+
+# ---------- controle remoto (mouse, teclado, atalhos) ----------
+
+def _enviar_entrada(entradas):
+    """SendInput do Windows via ctypes, sem biblioteca nova."""
+    import ctypes
+
+    class MOUSEINPUT(ctypes.Structure):
+        _fields_ = [("dx", ctypes.c_long), ("dy", ctypes.c_long),
+                    ("mouseData", ctypes.c_ulong), ("dwFlags", ctypes.c_ulong),
+                    ("time", ctypes.c_ulong), ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong))]
+
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [("wVk", ctypes.c_ushort), ("wScan", ctypes.c_ushort),
+                    ("dwFlags", ctypes.c_ulong), ("time", ctypes.c_ulong),
+                    ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong))]
+
+    class ENTRADA(ctypes.Structure):
+        class _U(ctypes.Union):
+            _fields_ = [("mi", MOUSEINPUT), ("ki", KEYBDINPUT)]
+        _anonymous_ = ("u",)
+        _fields_ = [("type", ctypes.c_ulong), ("u", _U)]
+
+    lista = []
+    for tipo, dados in entradas:
+        e = ENTRADA()
+        e.type = tipo
+        if tipo == 0:
+            e.mi = MOUSEINPUT(*dados)
+        else:
+            e.ki = KEYBDINPUT(*dados)
+        lista.append(e)
+    arr = (ENTRADA * len(lista))(*lista)
+    ctypes.windll.user32.SendInput(len(lista), arr, ctypes.sizeof(ENTRADA))
+
+
+def executar_comando(texto: str) -> None:
+    """Comandos vindos da tela Controle do PC do app."""
+    partes = texto.split(" ", 2)
+    if len(partes) < 2:
+        return
+    acao = partes[1]
+    resto = partes[2] if len(partes) > 2 else ""
+    try:
+        if acao == "mouse":
+            dx, dy = (int(float(v)) for v in resto.split()[:2])
+            _enviar_entrada([(0, (dx, dy, 0, 0x0001, 0, None))])
+        elif acao == "clique":
+            _enviar_entrada([(0, (0, 0, 0, 0x0002, 0, None)),
+                             (0, (0, 0, 0, 0x0004, 0, None))])
+        elif acao == "clique_direito":
+            _enviar_entrada([(0, (0, 0, 0, 0x0008, 0, None)),
+                             (0, (0, 0, 0, 0x0010, 0, None))])
+        elif acao == "rolagem":
+            _enviar_entrada([(0, (0, 0, int(float(resto)) & 0xFFFFFFFF,
+                                  0x0800, 0, None))])
+        elif acao == "tecla":
+            codigos = {"ENTER": 0x0D, "ESC": 0x1B, "ESPACO": 0x20,
+                       "APAGAR": 0x08, "TAB": 0x09, "F11": 0x7A,
+                       "CIMA": 0x26, "BAIXO": 0x28, "ESQUERDA": 0x25,
+                       "DIREITA": 0x27, "ALT_TAB": None}
+            if resto == "ALT_TAB":
+                _enviar_entrada([(1, (0x12, 0, 0, 0, None)),
+                                 (1, (0x09, 0, 0, 0, None)),
+                                 (1, (0x09, 0, 2, 0, None)),
+                                 (1, (0x12, 0, 2, 0, None))])
+            elif resto in codigos and codigos[resto]:
+                vk = codigos[resto]
+                _enviar_entrada([(1, (vk, 0, 0, 0, None)),
+                                 (1, (vk, 0, 2, 0, None))])
+        elif acao == "texto":
+            entradas = []
+            for caractere in resto:
+                entradas.append((1, (0, ord(caractere), 0x0004, 0, None)))
+                entradas.append((1, (0, ord(caractere), 0x0006, 0, None)))
+            if entradas:
+                _enviar_entrada(entradas)
+        elif acao == "atalho":
+            import subprocess
+            if resto == "suspender":
+                import ctypes
+                ctypes.windll.powrprof.SetSuspendState(0, 1, 0)
+            elif resto == "desligar":
+                subprocess.Popen(["shutdown", "/s", "/t", "30"])
+            elif resto == "cancelar_desligar":
+                subprocess.Popen(["shutdown", "/a"])
+            elif resto == "youtube":
+                subprocess.Popen(["cmd", "/c", "start", "",
+                                  "https://www.youtube.com"])
+    except Exception as erro:
+        print(f"\nErro no comando {acao}: {erro}")
+
+
 def thread_descoberta(estado: Estado) -> None:
     """O celular manda HELLO em broadcast; a gente aprende o IP dele."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -182,6 +275,9 @@ def thread_descoberta(estado: Estado) -> None:
             continue
         except OSError:
             break
+        if dados.startswith(b"AUDIO_PC_CMD"):
+            executar_comando(dados.decode("utf-8", "ignore"))
+            continue
         if dados.startswith(HELLO):
             for parte in dados.decode("utf-8", "ignore").split():
                 if parte.startswith("volume="):

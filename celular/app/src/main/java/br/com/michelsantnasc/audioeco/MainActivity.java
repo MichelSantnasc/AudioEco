@@ -217,6 +217,25 @@ public class MainActivity extends Activity {
         linhaAcoes.addView(botaoDesconectar);
         tela.addView(linhaAcoes);
 
+        Button botaoControle = new Button(this);
+        botaoControle.setText("🖱 Controle do PC");
+        botaoControle.setTextSize(17);
+        botaoControle.setAllCaps(false);
+        botaoControle.setTextColor(Color.WHITE);
+        GradientDrawable degradeControle = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {ESMERALDA, AZUL});
+        degradeControle.setCornerRadius(dp(24));
+        botaoControle.setBackground(degradeControle);
+        LinearLayout.LayoutParams controleParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
+        controleParams.bottomMargin = dp(20);
+        botaoControle.setLayoutParams(controleParams);
+        botaoControle.setOnClickListener(v -> startActivity(
+                new Intent(this, ControleActivity.class)));
+        tela.addView(botaoControle);
+
         LinearLayout cartaoQualidade = new LinearLayout(this);
         cartaoQualidade.setOrientation(LinearLayout.VERTICAL);
         cartaoQualidade.setGravity(Gravity.CENTER_HORIZONTAL);
