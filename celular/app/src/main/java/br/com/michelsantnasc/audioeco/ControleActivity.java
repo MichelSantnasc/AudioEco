@@ -49,6 +49,7 @@ public class ControleActivity extends Activity {
     private LinearLayout painelAtalhos;
     private LinearLayout gaveta;
     private TextView titulo;
+    private FrameLayout touchpad;
 
     private int dp(int valor) {
         return (int) (valor * densidade);
@@ -98,7 +99,9 @@ public class ControleActivity extends Activity {
     private Button botao(String texto, String comando) {
         Button b = new Button(this);
         b.setText(texto);
-        b.setTextSize(15);
+        b.setTextSize(14);
+        b.setPadding(0, 0, 0, 0);
+        b.setSingleLine(true);
         b.setAllCaps(false);
         b.setTextColor(TEXTO);
         b.setBackground(arredondado(CARTAO, dp(14)));
@@ -159,7 +162,7 @@ public class ControleActivity extends Activity {
         tela.addView(topo);
 
         // Touchpad grande com instrucoes
-        FrameLayout touchpad = new FrameLayout(this);
+        touchpad = new FrameLayout(this);
         touchpad.setBackground(arredondado(CARTAO, dp(24)));
         LinearLayout.LayoutParams touchParams =
                 new LinearLayout.LayoutParams(
@@ -232,7 +235,7 @@ public class ControleActivity extends Activity {
                 botao("ALT", "tecla ALT"),
                 botao("TAB", "tecla TAB")));
         EditText campo = new EditText(this);
-        campo.setHint("digite e envie pro PC");
+        campo.setHint("digite aqui, sai direto no PC");
         campo.setTextColor(TEXTO);
         campo.setHintTextColor(TEXTO_FRACO);
         campo.setBackground(arredondado(CARTAO, dp(14)));
@@ -244,15 +247,25 @@ public class ControleActivity extends Activity {
         campoParams.bottomMargin = dp(8);
         campo.setLayoutParams(campoParams);
         painelTeclado.addView(campo);
-        Button enviarTexto = botao("Enviar texto", null);
-        enviarTexto.setOnClickListener(v -> {
-            String texto = campo.getText().toString();
-            if (!texto.isEmpty()) {
-                enviar("texto " + texto);
-                campo.setText("");
+        campo.addTextChangedListener(new android.text.TextWatcher() {
+            private String antes = "";
+            @Override public void beforeTextChanged(CharSequence t, int i, int c, int d) {
+                antes = t.toString();
+            }
+            @Override public void onTextChanged(CharSequence t, int i, int a, int d) { }
+            @Override public void afterTextChanged(android.text.Editable editavel) {
+                String agora = editavel.toString();
+                if (agora.length() > antes.length()
+                        && agora.startsWith(antes)) {
+                    enviar("texto " + agora.substring(antes.length()));
+                } else if (agora.length() < antes.length()
+                        && antes.startsWith(agora)) {
+                    for (int i = 0; i < antes.length() - agora.length(); i++) {
+                        enviar("tecla APAGAR");
+                    }
+                }
             }
         });
-        painelTeclado.addView(linha(enviarTexto));
         painelTeclado.addView(linha(
                 botao("Enter", "tecla ENTER"),
                 botao("Apagar", "tecla APAGAR"),
@@ -357,6 +370,7 @@ public class ControleActivity extends Activity {
             painelMidia.setVisibility(View.GONE);
             painelAtalhos.setVisibility(View.GONE);
             if (painel != null) painel.setVisibility(View.VISIBLE);
+            ajustarTouchpad(painel != null);
         });
         return b;
     }
@@ -367,6 +381,14 @@ public class ControleActivity extends Activity {
         painelMidia.setVisibility(View.GONE);
         painelAtalhos.setVisibility(View.GONE);
         if (mostrar) painel.setVisibility(View.VISIBLE);
+        ajustarTouchpad(mostrar);
+    }
+
+    private void ajustarTouchpad(boolean painelAberto) {
+        LinearLayout.LayoutParams p =
+                (LinearLayout.LayoutParams) touchpad.getLayoutParams();
+        p.height = dp(painelAberto ? 170 : 380);
+        touchpad.setLayoutParams(p);
     }
 
     private View pilulaInferior() {
