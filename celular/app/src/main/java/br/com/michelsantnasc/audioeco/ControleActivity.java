@@ -17,6 +17,8 @@ import android.widget.TextView;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Remoto: touchpad em tela cheia, paineis por cima, sem barra fixa. */
 public class ControleActivity extends Activity {
@@ -28,6 +30,12 @@ public class ControleActivity extends Activity {
 
     private float densidade;
     private DatagramSocket socket;
+    private final ExecutorService filaEnvio = Executors.newSingleThreadExecutor();
+    private final android.os.Handler relogio =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private float acumuloX;
+    private float acumuloY;
+    private boolean envioAgendado;
     private float restoX;
     private float restoY;
     private float ultimoX;
@@ -54,36 +62,38 @@ public class ControleActivity extends Activity {
         return desenho;
     }
 
-    /** Envio direto, sem fila: mouse nao espera ninguem. */
     private void enviar(String comando) {
-        try {
-            if (socket == null) {
-                socket = new DatagramSocket();
-                socket.setBroadcast(true);
+        filaEnvio.execute(() -> {
+            try {
+                if (socket == null) {
+                    socket = new DatagramSocket();
+                    socket.setBroadcast(true);
+                }
+                InetAddress destino = AudioService.ipPc;
+                if (destino == null) {
+                    destino = InetAddress.getByName("255.255.255.255");
+                }
+                byte[] dados = ("AUDIO_PC_CMD " + comando).getBytes("UTF-8");
+                socket.send(new DatagramPacket(
+                        dados, dados.length, destino, 50004));
+            } catch (Exception ignored) {
             }
-            InetAddress destino = AudioService.ipPc;
-            if (destino == null) {
-                destino = InetAddress.getByName("255.255.255.255");
-            }
-            byte[] dados = ("AUDIO_PC_CMD " + comando).getBytes("UTF-8");
-            final DatagramPacket pacote =
-                    new DatagramPacket(dados, dados.length, destino, 50004);
-            new Thread(() -> {
-                try { socket.send(pacote); } catch (Exception ignored) { }
-            }).start();
-        } catch (Exception ignored) {
-        }
+        });
     }
 
     private void moverMouse(float dx, float dy) {
-        restoX += dx * 1.8f;
-        restoY += dy * 1.8f;
-        int mx = (int) restoX;
-        int my = (int) restoY;
-        if (mx == 0 && my == 0) return;
-        restoX -= mx;
-        restoY -= my;
-        enviar("mouse " + mx + " " + my);
+        acumuloX += dx;
+        acumuloY += dy;
+        if (envioAgendado) return;
+        envioAgendado = true;
+        relogio.postDelayed(() -> {
+            envioAgendado = false;
+            int mx = (int) (acumuloX * 1.8f);
+            int my = (int) (acumuloY * 1.8f);
+            acumuloX = 0;
+            acumuloY = 0;
+            if (mx != 0 || my != 0) enviar("mouse " + mx + " " + my);
+        }, 8);
     }
 
     private Button botao(String texto, String comando) {
@@ -386,6 +396,7 @@ public class ControleActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        filaEnvio.shutdownNow();
         if (socket != null) socket.close();
         super.onDestroy();
     }
