@@ -12,6 +12,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.app.AlertDialog;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import java.net.DatagramPacket;
@@ -31,6 +33,9 @@ public class ControleActivity extends Activity {
     private long inicioToque;
     private float distanciaToque;
     private boolean doisDedos;
+    private LinearLayout secaoTeclado;
+    private LinearLayout secaoAtalhos;
+    private String fixado;
 
     private int dp(int valor) {
         return (int) (valor * densidade);
@@ -105,12 +110,31 @@ public class ControleActivity extends Activity {
         tela.setBackground(fundo);
         tela.setPadding(dp(20), dp(20), dp(20), dp(20));
 
+        fixado = getSharedPreferences("audioeco", MODE_PRIVATE)
+                .getString("remotoFixado", "teclado");
+
+        LinearLayout topo = new LinearLayout(this);
+        topo.setOrientation(LinearLayout.HORIZONTAL);
+        topo.setGravity(Gravity.CENTER_VERTICAL);
+        Button hamburguer = new Button(this);
+        hamburguer.setText("☰");
+        hamburguer.setTextSize(22);
+        hamburguer.setTextColor(TEXTO);
+        hamburguer.setBackground(arredondado(CARTAO, dp(14)));
+        LinearLayout.LayoutParams hambParams =
+                new LinearLayout.LayoutParams(dp(52), dp(52));
+        hambParams.rightMargin = dp(14);
+        hamburguer.setLayoutParams(hambParams);
+        hamburguer.setOnClickListener(v -> abrirMenu());
+        topo.addView(hamburguer);
+
         TextView titulo = new TextView(this);
-        titulo.setText("Controle do PC");
+        titulo.setText("Remoto");
         titulo.setTextSize(28);
         titulo.setTypeface(Typeface.DEFAULT_BOLD);
         titulo.setTextColor(TEXTO);
-        tela.addView(titulo);
+        topo.addView(titulo);
+        tela.addView(topo);
 
         TextView subtitulo = new TextView(this);
         subtitulo.setText("arraste pra mover o mouse, toque pra clicar,\n"
@@ -169,14 +193,16 @@ public class ControleActivity extends Activity {
                 botao("Clique", "clique"),
                 botao("Clique direito", "clique_direito")));
 
-        tela.addView(rotulo("Teclado"));
+        secaoTeclado = new LinearLayout(this);
+        secaoTeclado.setOrientation(LinearLayout.VERTICAL);
+        secaoTeclado.addView(rotulo("Teclado"));
         EditText campo = new EditText(this);
         campo.setHint("digite e envie pro PC");
         campo.setTextColor(TEXTO);
         campo.setHintTextColor(TEXTO_FRACO);
         campo.setBackground(arredondado(CARTAO, dp(16)));
         campo.setPadding(dp(16), dp(14), dp(16), dp(14));
-        tela.addView(campo);
+        secaoTeclado.addView(campo);
         Button enviarTexto = botao("Enviar texto", "");
         enviarTexto.setOnClickListener(v -> {
             String texto = campo.getText().toString();
@@ -185,29 +211,36 @@ public class ControleActivity extends Activity {
                 campo.setText("");
             }
         });
-        tela.addView(linha(enviarTexto));
-        tela.addView(linha(
+        secaoTeclado.addView(linha(enviarTexto));
+        secaoTeclado.addView(linha(
                 botao("Enter", "tecla ENTER"),
                 botao("Apagar", "tecla APAGAR"),
                 botao("Espaço", "tecla ESPACO"),
                 botao("Esc", "tecla ESC")));
-        tela.addView(linha(
+        secaoTeclado.addView(linha(
                 botao("↑", "tecla CIMA"),
                 botao("↓", "tecla BAIXO"),
                 botao("←", "tecla ESQUERDA"),
                 botao("→", "tecla DIREITA")));
 
-        tela.addView(rotulo("Atalhos"));
-        tela.addView(linha(
+        tela.addView(secaoTeclado);
+
+        secaoAtalhos = new LinearLayout(this);
+        secaoAtalhos.setOrientation(LinearLayout.VERTICAL);
+        secaoAtalhos.addView(rotulo("Atalhos"));
+        secaoAtalhos.addView(linha(
                 botao("Tela cheia (F11)", "tecla F11"),
                 botao("Trocar janela", "tecla ALT_TAB")));
-        tela.addView(linha(
+        secaoAtalhos.addView(linha(
                 botao("Abrir YouTube", "atalho youtube"),
                 botao("Suspender PC", "atalho suspender")));
         Button desligar = botao("Desligar PC (30s)", "atalho desligar");
         desligar.setTextColor(Color.rgb(248, 113, 113));
-        tela.addView(linha(desligar,
+        secaoAtalhos.addView(linha(desligar,
                 botao("Cancelar desligar", "atalho cancelar_desligar")));
+
+        tela.addView(secaoAtalhos);
+        aplicarFixado();
 
         Button voltar = botao("Voltar", "");
         voltar.setBackground(arredondado(ESMERALDA, dp(16)));
@@ -216,6 +249,79 @@ public class ControleActivity extends Activity {
 
         ScrollView rolagem = new ScrollView(this);
         rolagem.addView(tela);
-        setContentView(rolagem);
+
+        FrameLayout raiz = new FrameLayout(this);
+        raiz.addView(rolagem);
+        raiz.addView(pilulaInferior());
+        setContentView(raiz);
+    }
+
+    private void aplicarFixado() {
+        if (secaoTeclado != null) {
+            secaoTeclado.setVisibility(
+                    "teclado".equals(fixado) ? View.VISIBLE : View.GONE);
+        }
+        if (secaoAtalhos != null) {
+            secaoAtalhos.setVisibility(
+                    "atalhos".equals(fixado) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void abrirMenu() {
+        String[] opcoes = {
+                "Teclado", "Atalhos",
+                "Fixar teclado na tela", "Fixar atalhos na tela",
+                "Não fixar nada"};
+        new AlertDialog.Builder(this)
+                .setTitle("Funções do Remoto")
+                .setItems(opcoes, (dialogo, qual) -> {
+                    if (qual == 0) fixado = "teclado";
+                    else if (qual == 1) fixado = "atalhos";
+                    else if (qual == 2) fixado = "teclado";
+                    else if (qual == 3) fixado = "atalhos";
+                    else fixado = "nada";
+                    getSharedPreferences("audioeco", MODE_PRIVATE)
+                            .edit().putString("remotoFixado", fixado).apply();
+                    aplicarFixado();
+                })
+                .show();
+    }
+
+    private View pilulaInferior() {
+        LinearLayout pilula = new LinearLayout(this);
+        pilula.setOrientation(LinearLayout.HORIZONTAL);
+        pilula.setBackground(arredondado(CARTAO, dp(28)));
+        pilula.setPadding(dp(6), dp(6), dp(6), dp(6));
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(280), dp(64));
+        params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        params.bottomMargin = dp(18);
+        pilula.setLayoutParams(params);
+
+        Button audio = new Button(this);
+        audio.setText("Áudio");
+        audio.setTextSize(16);
+        audio.setAllCaps(false);
+        audio.setTextColor(TEXTO_FRACO);
+        audio.setBackground(arredondado(Color.TRANSPARENT, dp(22)));
+        audio.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        audio.setOnClickListener(v -> finish());
+        pilula.addView(audio);
+
+        Button remoto = new Button(this);
+        remoto.setText("Remoto");
+        remoto.setTextSize(16);
+        remoto.setAllCaps(false);
+        remoto.setTextColor(Color.WHITE);
+        GradientDrawable degrade = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {ESMERALDA, Color.rgb(37, 99, 235)});
+        degrade.setCornerRadius(dp(22));
+        remoto.setBackground(degrade);
+        remoto.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        pilula.addView(remoto);
+        return pilula;
     }
 }

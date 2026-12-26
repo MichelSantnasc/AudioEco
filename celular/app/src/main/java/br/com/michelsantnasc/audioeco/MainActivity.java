@@ -217,24 +217,6 @@ public class MainActivity extends Activity {
         linhaAcoes.addView(botaoDesconectar);
         tela.addView(linhaAcoes);
 
-        Button botaoControle = new Button(this);
-        botaoControle.setText("🖱 Controle do PC");
-        botaoControle.setTextSize(17);
-        botaoControle.setAllCaps(false);
-        botaoControle.setTextColor(Color.WHITE);
-        GradientDrawable degradeControle = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] {ESMERALDA, AZUL});
-        degradeControle.setCornerRadius(dp(24));
-        botaoControle.setBackground(degradeControle);
-        LinearLayout.LayoutParams controleParams =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
-        controleParams.bottomMargin = dp(20);
-        botaoControle.setLayoutParams(controleParams);
-        botaoControle.setOnClickListener(v -> startActivity(
-                new Intent(this, ControleActivity.class)));
-        tela.addView(botaoControle);
 
         LinearLayout cartaoQualidade = new LinearLayout(this);
         cartaoQualidade.setOrientation(LinearLayout.VERTICAL);
@@ -297,6 +279,42 @@ public class MainActivity extends Activity {
         botaoBluetooth.setLayoutParams(bluetoothParams);
         botaoBluetooth.setOnClickListener(v -> pedirBluetooth());
         tela.addView(botaoBluetooth);
+
+        LinearLayout pilula = new LinearLayout(this);
+        pilula.setOrientation(LinearLayout.HORIZONTAL);
+        pilula.setBackground(arredondado(CARTAO, dp(28)));
+        pilula.setPadding(dp(6), dp(6), dp(6), dp(6));
+        LinearLayout.LayoutParams pilulaParams =
+                new LinearLayout.LayoutParams(dp(280), dp(64));
+        pilulaParams.topMargin = dp(22);
+        pilula.setLayoutParams(pilulaParams);
+
+        Button pilulaAudio = new Button(this);
+        pilulaAudio.setText("Áudio");
+        pilulaAudio.setTextSize(16);
+        pilulaAudio.setAllCaps(false);
+        pilulaAudio.setTextColor(Color.WHITE);
+        GradientDrawable degradePilula = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {ESMERALDA, AZUL});
+        degradePilula.setCornerRadius(dp(22));
+        pilulaAudio.setBackground(degradePilula);
+        pilulaAudio.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        pilula.addView(pilulaAudio);
+
+        Button pilulaRemoto = new Button(this);
+        pilulaRemoto.setText("Remoto");
+        pilulaRemoto.setTextSize(16);
+        pilulaRemoto.setAllCaps(false);
+        pilulaRemoto.setTextColor(TEXTO_FRACO);
+        pilulaRemoto.setBackground(arredondado(Color.TRANSPARENT, dp(22)));
+        pilulaRemoto.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        pilulaRemoto.setOnClickListener(v -> startActivity(
+                new Intent(this, ControleActivity.class)));
+        pilula.addView(pilulaRemoto);
+        tela.addView(pilula);
 
         setContentView(tela);
 
