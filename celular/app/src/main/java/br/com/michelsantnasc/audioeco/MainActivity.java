@@ -282,12 +282,12 @@ public class MainActivity extends Activity {
 
         LinearLayout pilula = new LinearLayout(this);
         pilula.setOrientation(LinearLayout.HORIZONTAL);
-        pilula.setBackground(arredondado(CARTAO, dp(28)));
+        pilula.setBackground(arredondado(CARTAO, 0));
         pilula.setPadding(dp(6), dp(6), dp(6), dp(6));
         android.widget.FrameLayout.LayoutParams pilulaParams =
-                new android.widget.FrameLayout.LayoutParams(dp(280), dp(64));
+                new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(56));
         pilulaParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        pilulaParams.bottomMargin = dp(18);
+        pilulaParams.bottomMargin = 0;
         pilula.setLayoutParams(pilulaParams);
 
         Button pilulaAudio = new Button(this);

@@ -166,7 +166,7 @@ public class ControleActivity extends Activity {
         touchpad.setBackground(arredondado(CARTAO, dp(24)));
         LinearLayout.LayoutParams touchParams =
                 new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, dp(380));
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(430));
         touchParams.topMargin = dp(16);
         touchParams.bottomMargin = dp(12);
         touchpad.setLayoutParams(touchParams);
@@ -175,7 +175,7 @@ public class ControleActivity extends Activity {
                 + "Toque: clique esquerdo\n"
                 + "Toque longo: clique direito\n"
                 + "Dois dedos: rolar a página");
-        instrucoes.setTextSize(16);
+        instrucoes.setTextSize(15);
         instrucoes.setTextColor(TEXTO_FRACO);
         instrucoes.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams instParams = new FrameLayout.LayoutParams(
@@ -221,9 +221,6 @@ public class ControleActivity extends Activity {
         });
         tela.addView(touchpad);
 
-        tela.addView(linha(
-                botao("Clique", "clique"),
-                botao("Clique direito", "clique_direito")));
 
         // Painel teclado (modificadores + campo)
         painelTeclado = new LinearLayout(this);
@@ -387,19 +384,19 @@ public class ControleActivity extends Activity {
     private void ajustarTouchpad(boolean painelAberto) {
         LinearLayout.LayoutParams p =
                 (LinearLayout.LayoutParams) touchpad.getLayoutParams();
-        p.height = dp(painelAberto ? 170 : 380);
+        p.height = dp(painelAberto ? 190 : 430);
         touchpad.setLayoutParams(p);
     }
 
     private View pilulaInferior() {
         LinearLayout pilula = new LinearLayout(this);
         pilula.setOrientation(LinearLayout.HORIZONTAL);
-        pilula.setBackground(arredondado(CARTAO, dp(28)));
+        pilula.setBackground(arredondado(CARTAO, 0));
         pilula.setPadding(dp(6), dp(6), dp(6), dp(6));
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                dp(280), dp(64));
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(56));
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        params.bottomMargin = dp(18);
+        params.bottomMargin = 0;
         pilula.setLayoutParams(params);
 
         Button audio = new Button(this);

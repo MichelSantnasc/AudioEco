@@ -172,9 +172,27 @@ def loopback_da_caixa(caixa):
 
 # ---------- controle remoto (mouse, teclado, atalhos) ----------
 
+_ENTRADA_CACHE = None
+
+
 def _enviar_entrada(entradas):
     """SendInput do Windows via ctypes, sem biblioteca nova."""
+    global _ENTRADA_CACHE
     import ctypes
+    if _ENTRADA_CACHE is not None:
+        MOUSEINPUT, KEYBDINPUT, ENTRADA, user32 = _ENTRADA_CACHE
+        lista = []
+        for tipo, dados in entradas:
+            e = ENTRADA()
+            e.type = tipo
+            if tipo == 0:
+                e.mi = MOUSEINPUT(*dados)
+            else:
+                e.ki = KEYBDINPUT(*dados)
+            lista.append(e)
+        arr = (ENTRADA * len(lista))(*lista)
+        user32.SendInput(len(lista), arr, ctypes.sizeof(ENTRADA))
+        return
 
     class MOUSEINPUT(ctypes.Structure):
         _fields_ = [("dx", ctypes.c_long), ("dy", ctypes.c_long),
@@ -202,6 +220,7 @@ def _enviar_entrada(entradas):
             e.ki = KEYBDINPUT(*dados)
         lista.append(e)
     arr = (ENTRADA * len(lista))(*lista)
+    _ENTRADA_CACHE = (MOUSEINPUT, KEYBDINPUT, ENTRADA, ctypes.windll.user32)
     ctypes.windll.user32.SendInput(len(lista), arr, ctypes.sizeof(ENTRADA))
 
 
@@ -266,6 +285,42 @@ def executar_comando(texto: str) -> None:
         print(f"\nErro no comando {acao}: {erro}")
 
 
+import queue as _queue
+_fila_comandos = _queue.Queue()
+
+
+def _thread_comandos() -> None:
+    while True:
+        texto = _fila_comandos.get()
+        # Junta movimentos de mouse acumulados num so (sem travar).
+        if " mouse " in texto:
+            dx = dy = 0
+            atual = texto
+            while True:
+                partes = atual.split()
+                try:
+                    dx += int(float(partes[2])); dy += int(float(partes[3]))
+                except (IndexError, ValueError):
+                    break
+                try:
+                    proximo = _fila_comandos.get_nowait()
+                except _queue.Empty:
+                    break
+                if " mouse " not in proximo:
+                    executar_comando(f"AUDIO_PC_CMD mouse {dx} {dy}")
+                    texto = proximo
+                    dx = dy = 0
+                    break
+                atual = proximo
+            if dx or dy:
+                executar_comando(f"AUDIO_PC_CMD mouse {dx} {dy}")
+                continue
+        executar_comando(texto)
+
+
+threading.Thread(target=_thread_comandos, daemon=True).start()
+
+
 def thread_descoberta(estado: Estado) -> None:
     """O celular manda HELLO em broadcast; a gente aprende o IP dele."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -280,7 +335,7 @@ def thread_descoberta(estado: Estado) -> None:
         except OSError:
             break
         if dados.startswith(b"AUDIO_PC_CMD"):
-            executar_comando(dados.decode("utf-8", "ignore"))
+            _fila_comandos.put(dados.decode("utf-8", "ignore"))
             continue
         if dados.startswith(HELLO):
             for parte in dados.decode("utf-8", "ignore").split():
