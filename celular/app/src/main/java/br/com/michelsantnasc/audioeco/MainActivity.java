@@ -299,6 +299,17 @@ public class MainActivity extends Activity {
         botaoBluetooth.setOnClickListener(v -> pedirBluetooth());
         tela.addView(botaoBluetooth);
 
+        tela.setPadding(margem, margem, margem, margem);
+        android.widget.ScrollView rolagem =
+                new android.widget.ScrollView(this);
+        rolagem.addView(tela);
+        android.widget.FrameLayout raiz =
+                new android.widget.FrameLayout(this);
+        GradientDrawable fundoRaiz = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] {Color.rgb(15, 23, 42), Color.rgb(2, 6, 23)});
+        raiz.setBackground(fundoRaiz);
+        raiz.addView(rolagem);
         setContentView(raiz);
 
         if (Build.VERSION.SDK_INT >= 33
