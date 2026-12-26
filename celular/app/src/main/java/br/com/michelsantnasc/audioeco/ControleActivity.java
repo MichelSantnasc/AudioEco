@@ -45,9 +45,11 @@ public class ControleActivity extends Activity {
     private float distanciaToque;
     private boolean doisDedos;
     private LinearLayout painelTeclado;
+    private EditText campoTexto;
     private LinearLayout painelMidia;
     private LinearLayout painelAtalhos;
     private LinearLayout gaveta;
+    private View fundoGaveta;
     private TextView titulo;
     private FrameLayout touchpad;
 
@@ -93,7 +95,7 @@ public class ControleActivity extends Activity {
             acumuloX = 0;
             acumuloY = 0;
             if (mx != 0 || my != 0) enviar("mouse " + mx + " " + my);
-        }, 16);
+        }, 8);
     }
 
     private Button botao(String texto, String comando) {
@@ -149,9 +151,13 @@ public class ControleActivity extends Activity {
                 new LinearLayout.LayoutParams(dp(52), dp(52));
         hambParams.rightMargin = dp(14);
         hamburguer.setLayoutParams(hambParams);
-        hamburguer.setOnClickListener(v ->
-                gaveta.setVisibility(gaveta.getVisibility() == View.VISIBLE
-                        ? View.GONE : View.VISIBLE));
+        hamburguer.setOnClickListener(v -> {
+            boolean mostrar = gaveta.getVisibility() != View.VISIBLE;
+            gaveta.setVisibility(mostrar ? View.VISIBLE : View.GONE);
+            if (fundoGaveta != null) {
+                fundoGaveta.setVisibility(mostrar ? View.VISIBLE : View.GONE);
+            }
+        });
         topo.addView(hamburguer);
         titulo = new TextView(this);
         titulo.setText("Mouse e teclado");
@@ -163,18 +169,18 @@ public class ControleActivity extends Activity {
 
         // Touchpad grande com instrucoes
         touchpad = new FrameLayout(this);
-        touchpad.setBackground(arredondado(CARTAO, dp(24)));
+        touchpad.setBackgroundColor(Color.rgb(5, 8, 16));
         LinearLayout.LayoutParams touchParams =
                 new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, dp(430));
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(560));
         touchParams.topMargin = dp(16);
         touchParams.bottomMargin = dp(12);
         touchpad.setLayoutParams(touchParams);
         TextView instrucoes = new TextView(this);
-        instrucoes.setText("Arraste pra mover o mouse\n\n"
-                + "Toque: clique esquerdo\n"
-                + "Toque longo: clique direito\n"
-                + "Dois dedos: rolar a página");
+        instrucoes.setText("Use o toque para simular movimento do mouse:\n\n"
+                + "Toque com um dedo para simular o\nclique com o botão esquerdo.\n\n"
+                + "Toque longo para simular o\nclique com o botão direito.\n\n"
+                + "Arraste dois dedos para rolar.");
         instrucoes.setTextSize(15);
         instrucoes.setTextColor(TEXTO_FRACO);
         instrucoes.setGravity(Gravity.CENTER);
@@ -232,6 +238,7 @@ public class ControleActivity extends Activity {
                 botao("ALT", "tecla ALT"),
                 botao("TAB", "tecla TAB")));
         EditText campo = new EditText(this);
+        campoTexto = campo;
         campo.setHint("digite aqui, sai direto no PC");
         campo.setTextColor(TEXTO);
         campo.setHintTextColor(TEXTO_FRACO);
@@ -310,7 +317,17 @@ public class ControleActivity extends Activity {
         barraBaixo.setBackground(arredondado(CARTAO, dp(20)));
         barraBaixo.setPadding(dp(6), dp(6), dp(6), dp(6));
         Button btnTeclado = botao("⌨ Teclado", null);
-        btnTeclado.setOnClickListener(v -> alternarPainel(painelTeclado));
+        btnTeclado.setOnClickListener(v -> {
+            alternarPainel(painelTeclado);
+            if (painelTeclado.getVisibility() == View.VISIBLE) {
+                campoTexto.requestFocus();
+                android.view.inputmethod.InputMethodManager teclado =
+                        (android.view.inputmethod.InputMethodManager)
+                                getSystemService(INPUT_METHOD_SERVICE);
+                teclado.showSoftInput(campoTexto,
+                        android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            }
+        });
         Button btnMidia = botao("♪ Mídia", null);
         btnMidia.setOnClickListener(v -> alternarPainel(painelMidia));
         barraBaixo.addView(btnTeclado);
@@ -343,7 +360,19 @@ public class ControleActivity extends Activity {
         gaveta.addView(itemGaveta("⚡  Atalhos e energia", "Atalhos e energia",
                 painelAtalhos));
         gaveta.setVisibility(View.GONE);
+        View fundoGaveta = new View(this);
+        fundoGaveta.setBackgroundColor(Color.argb(140, 0, 0, 0));
+        fundoGaveta.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        fundoGaveta.setVisibility(View.GONE);
+        fundoGaveta.setOnClickListener(v -> {
+            gaveta.setVisibility(View.GONE);
+            fundoGaveta.setVisibility(View.GONE);
+        });
+        raiz.addView(fundoGaveta);
         raiz.addView(gaveta);
+        this.fundoGaveta = fundoGaveta;
 
         raiz.addView(pilulaInferior());
         setContentView(raiz);
@@ -363,6 +392,7 @@ public class ControleActivity extends Activity {
         b.setOnClickListener(v -> {
             titulo.setText(tituloNovo);
             gaveta.setVisibility(View.GONE);
+            if (fundoGaveta != null) fundoGaveta.setVisibility(View.GONE);
             painelTeclado.setVisibility(View.GONE);
             painelMidia.setVisibility(View.GONE);
             painelAtalhos.setVisibility(View.GONE);
@@ -384,7 +414,7 @@ public class ControleActivity extends Activity {
     private void ajustarTouchpad(boolean painelAberto) {
         LinearLayout.LayoutParams p =
                 (LinearLayout.LayoutParams) touchpad.getLayoutParams();
-        p.height = dp(painelAberto ? 190 : 430);
+        p.height = dp(painelAberto ? 220 : 560);
         touchpad.setLayoutParams(p);
     }
 
