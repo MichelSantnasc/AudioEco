@@ -19,7 +19,7 @@ public class AudioWidget extends AppWidgetProvider {
         }
     }
 
-    private static RemoteViews montar(Context contexto) {
+    static RemoteViews montar(Context contexto) {
         RemoteViews visao = new RemoteViews(contexto.getPackageName(), R.layout.widget);
         boolean tocando = AudioService.ouvindo;
         visao.setTextViewText(R.id.widget_botao, tocando ? "❚❚" : "▶");
@@ -63,6 +63,10 @@ public class AudioWidget extends AppWidgetProvider {
             for (int id : ids) {
                 gerente.updateAppWidget(id, montar(contexto));
             }
+        } catch (Exception ignored) {
+        }
+        try {
+            RemotoWidget.atualizar(contexto);
         } catch (Exception ignored) {
         }
     }
