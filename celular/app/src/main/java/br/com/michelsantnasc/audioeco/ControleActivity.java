@@ -315,15 +315,17 @@ public class ControleActivity extends Activity {
 
         painelAtalhos = painel();
         painelAtalhos.addView(linha(
-                botao("Tela cheia (F11)", "tecla F11"),
+                botao("Vídeo tela cheia", "tecla F"),
                 botao("Trocar janela", "tecla ALT_TAB")));
         painelAtalhos.addView(linha(
-                botao("Abrir YouTube", "atalho youtube"),
-                botao("Suspender PC", "atalho suspender")));
+                botao("Bloquear PC", "atalho bloquear"),
+                botao("Abrir YouTube", "atalho youtube")));
+        painelAtalhos.addView(linha(
+                botao("Suspender PC", "atalho suspender"),
+                botao("Cancelar desligar", "atalho cancelar_desligar")));
         Button desligar = botao("Desligar PC (30s)", "atalho desligar");
         desligar.setTextColor(Color.rgb(248, 113, 113));
-        painelAtalhos.addView(linha(desligar,
-                botao("Cancelar desligar", "atalho cancelar_desligar")));
+        painelAtalhos.addView(linha(desligar));
         raiz.addView(painelAtalhos);
 
         // Gaveta + fundo que fecha ao tocar fora

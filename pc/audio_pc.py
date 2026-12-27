@@ -246,7 +246,7 @@ def executar_comando(texto: str) -> None:
                                   0x0800, 0, None))])
         elif acao == "tecla":
             codigos = {"ENTER": 0x0D, "ESC": 0x1B, "ESPACO": 0x20,
-                       "APAGAR": 0x08, "TAB": 0x09, "F11": 0x7A,
+                       "APAGAR": 0x08, "TAB": 0x09, "F11": 0x7A, "F": 0x46,
                        "CIMA": 0x26, "BAIXO": 0x28, "ESQUERDA": 0x25,
                        "DIREITA": 0x27, "ALT_TAB": None,
                        "WIN": 0x5B, "CTRL": 0x11, "SHIFT": 0x10, "ALT": 0x12,
@@ -278,6 +278,9 @@ def executar_comando(texto: str) -> None:
                 subprocess.Popen(["shutdown", "/s", "/t", "30"])
             elif resto == "cancelar_desligar":
                 subprocess.Popen(["shutdown", "/a"])
+            elif resto == "bloquear":
+                import ctypes
+                ctypes.windll.user32.LockWorkStation()
             elif resto == "youtube":
                 subprocess.Popen(["cmd", "/c", "start", "",
                                   "https://www.youtube.com"])
