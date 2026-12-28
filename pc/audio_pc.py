@@ -284,14 +284,13 @@ def executar_comando(texto: str) -> None:
             elif resto in ("brilho_mais", "brilho_menos"):
                 passo = 10 if resto == "brilho_mais" else -10
                 script = (
-                    "$m = Get-CimInstance -Namespace root/WMI "
-                    "-ClassName WmiMonitorBrightness; "
+                    "$atual = (Get-WmiObject -Namespace root/WMI "
+                    "-Class WmiMonitorBrightness).CurrentBrightness; "
                     f"$novo = [Math]::Max(0, [Math]::Min(100, "
-                    f"$m.CurrentBrightness + {passo})); "
-                    "Invoke-CimMethod -Namespace root/WMI "
-                    "-ClassName WmiMonitorBrightnessMethods "
-                    "-MethodName WmiSetBrightness "
-                    "-Arguments @{Timeout=1; Brightness=$novo} | Out-Null")
+                    f"$atual + {passo})); "
+                    "(Get-WmiObject -Namespace root/WMI "
+                    "-Class WmiMonitorBrightnessMethods)"
+                    ".WmiSetBrightness(1, $novo) | Out-Null")
                 subprocess.Popen(
                     ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
                      "-Command", script])

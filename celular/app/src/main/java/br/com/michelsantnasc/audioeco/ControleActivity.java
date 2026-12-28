@@ -103,14 +103,32 @@ public class ControleActivity extends Activity {
         b.setSingleLine(true);
         b.setPadding(0, 0, 0, 0);
         b.setTextColor(TEXTO);
-        b.setBackground(arredondado(CARTAO, dp(14)));
+        android.graphics.drawable.StateListDrawable estados =
+                new android.graphics.drawable.StateListDrawable();
+        estados.addState(new int[] {android.R.attr.state_pressed},
+                arredondado(Color.rgb(37, 99, 235), dp(14)));
+        estados.addState(new int[] {}, arredondado(CARTAO, dp(14)));
+        b.setBackground(estados);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1f);
         p.leftMargin = dp(4);
         p.rightMargin = dp(4);
         p.bottomMargin = dp(8);
         b.setLayoutParams(p);
-        if (comando != null) b.setOnClickListener(v -> enviar(comando));
+        if (comando != null) b.setOnClickListener(v -> {
+            vibrar();
+            enviar(comando);
+        });
         return b;
+    }
+
+    private void vibrar() {
+        android.os.Vibrator vibrador = (android.os.Vibrator)
+                getSystemService(VIBRATOR_SERVICE);
+        if (vibrador != null) {
+            vibrador.vibrate(android.os.VibrationEffect
+                    .createOneShot(18,
+                            android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+        }
     }
 
     private LinearLayout linha(Button... botoes) {
