@@ -221,7 +221,17 @@ public class AudioService extends Service {
                                     }
                                 }
                             }
-                            String nome = resto.replaceAll(" volume=\\d+", "").trim();
+                            for (String parte : resto.split(" ")) {
+                                if (parte.startsWith("mac=")) {
+                                    getSharedPreferences("audioeco", MODE_PRIVATE)
+                                            .edit()
+                                            .putString("macPc",
+                                                    parte.substring(4))
+                                            .apply();
+                                }
+                            }
+                            String nome = resto.replaceAll(" volume=\\d+", "")
+                                    .replaceAll(" mac=[0-9a-fA-F]+", "").trim();
                             if (nome.isEmpty()) nome = ipPc.getHostAddress();
                             if (!nome.equals(nomePc)) {
                                 nomePc = nome;

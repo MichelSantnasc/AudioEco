@@ -360,7 +360,10 @@ def thread_descoberta(estado: Estado) -> None:
                 estado.celular_ip = endereco[0]
                 print(f"\nCelular encontrado: {endereco[0]}")
             try:
-                sock.sendto(OK + b" " + socket.gethostname().encode(),
+                import uuid as _uuid
+                _mac = "%012x" % _uuid.getnode()
+                sock.sendto(OK + b" " + socket.gethostname().encode()
+                            + b" mac=" + _mac.encode(),
                             endereco)
             except OSError:
                 pass

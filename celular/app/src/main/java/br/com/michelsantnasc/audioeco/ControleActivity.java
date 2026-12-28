@@ -329,7 +329,10 @@ public class ControleActivity extends Activity {
             contagemDesligar(desligar);
         });
         desligar.setTextColor(Color.rgb(248, 113, 113));
-        painelAtalhos.addView(linha(desligar));
+        Button ligar = botao("Ligar PC", null);
+        ligar.setTextColor(ESMERALDA);
+        ligar.setOnClickListener(v -> ligarPc());
+        painelAtalhos.addView(linha(desligar, ligar));
         raiz.addView(painelAtalhos);
 
         // Gaveta + fundo que fecha ao tocar fora
@@ -402,6 +405,42 @@ public class ControleActivity extends Activity {
             }
         };
         relogioContagem.postDelayed(contagemAtual, 1000);
+    }
+
+    private void ligarPc() {
+        String mac = getSharedPreferences("audioeco", MODE_PRIVATE)
+                .getString("macPc", "");
+        if (mac.length() != 12) {
+            android.widget.Toast.makeText(this,
+                    "Conecta no PC uma vez pra eu guardar o endereço dele",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        new Thread(() -> {
+            try {
+                byte[] pacote = new byte[102];
+                for (int i = 0; i < 6; i++) pacote[i] = (byte) 0xFF;
+                for (int r = 0; r < 16; r++) {
+                    for (int i = 0; i < 6; i++) {
+                        pacote[6 + r * 6 + i] = (byte) Integer.parseInt(
+                                mac.substring(i * 2, i * 2 + 2), 16);
+                    }
+                }
+                DatagramSocket s = new DatagramSocket();
+                s.setBroadcast(true);
+                InetAddress destino =
+                        InetAddress.getByName("255.255.255.255");
+                for (int i = 0; i < 3; i++) {
+                    s.send(new DatagramPacket(
+                            pacote, pacote.length, destino, 9));
+                    Thread.sleep(200);
+                }
+                s.close();
+            } catch (Exception ignored) {
+            }
+        }).start();
+        android.widget.Toast.makeText(this, "Chamando o PC...",
+                android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private void mostrarGaveta(boolean mostrar) {
