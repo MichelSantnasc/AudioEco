@@ -322,8 +322,12 @@ public class ControleActivity extends Activity {
                 botao("Abrir YouTube", "atalho youtube")));
         painelAtalhos.addView(linha(
                 botao("Suspender PC", "atalho suspender"),
-                botao("Cancelar desligar", "atalho cancelar_desligar")));
-        Button desligar = botao("Desligar PC (30s)", "atalho desligar");
+                botaoCancelarDesligar()));
+        Button desligar = botao("Desligar PC (30s)", null);
+        desligar.setOnClickListener(v -> {
+            enviar("atalho desligar");
+            contagemDesligar(desligar);
+        });
         desligar.setTextColor(Color.rgb(248, 113, 113));
         painelAtalhos.addView(linha(desligar));
         raiz.addView(painelAtalhos);
@@ -360,6 +364,44 @@ public class ControleActivity extends Activity {
         raiz.addView(gaveta);
 
         setContentView(raiz);
+    }
+
+    private final android.os.Handler relogioContagem =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable contagemAtual;
+
+    private Button botaoCancelarDesligar() {
+        Button b = botao("Cancelar desligar", null);
+        b.setOnClickListener(v -> {
+            enviar("atalho cancelar_desligar");
+            if (contagemAtual != null) {
+                relogioContagem.removeCallbacks(contagemAtual);
+                contagemAtual = null;
+            }
+        });
+        return b;
+    }
+
+    private void contagemDesligar(Button botaoDesligar) {
+        if (contagemAtual != null) {
+            relogioContagem.removeCallbacks(contagemAtual);
+        }
+        final int[] restante = {30};
+        botaoDesligar.setText("Desligando em 30s...");
+        contagemAtual = new Runnable() {
+            @Override
+            public void run() {
+                restante[0]--;
+                if (restante[0] <= 0) {
+                    botaoDesligar.setText("Desligar PC (30s)");
+                    contagemAtual = null;
+                    return;
+                }
+                botaoDesligar.setText("Desligando em " + restante[0] + "s...");
+                relogioContagem.postDelayed(this, 1000);
+            }
+        };
+        relogioContagem.postDelayed(contagemAtual, 1000);
     }
 
     private void mostrarGaveta(boolean mostrar) {

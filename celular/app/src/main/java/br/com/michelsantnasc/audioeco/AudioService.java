@@ -146,6 +146,9 @@ public class AudioService extends Service {
         rodando = false;
         ouvindo = false;
         micLigado = false;
+        nomePc = "";
+        ipPc = null;
+        nivel = 0f;
         if (socketDescoberta != null) socketDescoberta.close();
         if (socketOuvir != null) socketOuvir.close();
     }
