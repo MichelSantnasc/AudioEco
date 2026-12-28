@@ -329,9 +329,68 @@ public class ControleActivity extends Activity {
             contagemDesligar(desligar);
         });
         desligar.setTextColor(Color.rgb(248, 113, 113));
-        Button ligar = botao("Ligar PC", null);
+        Button ligar = botao("Segure pra ligar o PC", null);
         ligar.setTextColor(ESMERALDA);
-        ligar.setOnClickListener(v -> ligarPc());
+        ligar.setOnTouchListener(new View.OnTouchListener() {
+            private final android.os.Handler relogio =
+                    new android.os.Handler(android.os.Looper.getMainLooper());
+            private long inicio;
+            private Runnable encher;
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent evento) {
+                if (evento.getActionMasked()
+                        == android.view.MotionEvent.ACTION_DOWN) {
+                    inicio = System.currentTimeMillis();
+                    encher = new Runnable() {
+                        @Override
+                        public void run() {
+                            float progresso = Math.min(1f,
+                                    (System.currentTimeMillis() - inicio)
+                                            / 1200f);
+                            android.graphics.drawable.ClipDrawable cheio =
+                                    new android.graphics.drawable.ClipDrawable(
+                                            arredondado(ESMERALDA, dp(14)),
+                                            android.view.Gravity.START,
+                                            android.graphics.drawable.ClipDrawable
+                                                    .HORIZONTAL);
+                            cheio.setLevel((int) (progresso * 10000));
+                            ligar.setBackground(new android.graphics.drawable
+                                    .LayerDrawable(new android.graphics.drawable
+                                            .Drawable[] {
+                                            arredondado(CARTAO, dp(14)),
+                                            cheio}));
+                            ligar.setTextColor(progresso > 0.5f
+                                    ? Color.WHITE : ESMERALDA);
+                            if (progresso >= 1f) {
+                                ligar.setText("Chamando o PC...");
+                                ligarPc();
+                                relogio.postDelayed(() -> {
+                                    ligar.setBackground(
+                                            arredondado(CARTAO, dp(14)));
+                                    ligar.setTextColor(ESMERALDA);
+                                    ligar.setText("Segure pra ligar o PC");
+                                }, 2000);
+                                return;
+                            }
+                            relogio.postDelayed(this, 16);
+                        }
+                    };
+                    relogio.post(encher);
+                    return true;
+                }
+                if (evento.getActionMasked()
+                        == android.view.MotionEvent.ACTION_UP
+                        || evento.getActionMasked()
+                        == android.view.MotionEvent.ACTION_CANCEL) {
+                    if (encher != null) relogio.removeCallbacks(encher);
+                    ligar.setBackground(arredondado(CARTAO, dp(14)));
+                    ligar.setTextColor(ESMERALDA);
+                    ligar.setText("Segure pra ligar o PC");
+                    return true;
+                }
+                return true;
+            }
+        });
         painelAtalhos.addView(linha(desligar, ligar));
         raiz.addView(painelAtalhos);
 

@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
 
     private TextView estado;
     private TextView detalhe;
-    private Button botaoPrincipal;
+    private OndaView botaoPrincipal;
     private View barraSom;
     private Button botaoBluetooth;
     private Button botaoPausar;
@@ -150,15 +150,22 @@ public class MainActivity extends Activity {
         desenhoAnel.setStroke(dp(2), Color.rgb(51, 65, 85));
         anel.setBackground(desenhoAnel);
 
-        botaoPrincipal = new Button(this);
-        botaoPrincipal.setTextSize(44);
-        botaoPrincipal.setTextColor(Color.WHITE);
+        botaoPrincipal = new OndaView(this);
         FrameLayout.LayoutParams botaoParams =
                 new FrameLayout.LayoutParams(dp(132), dp(132));
         botaoParams.gravity = Gravity.CENTER;
         botaoPrincipal.setLayoutParams(botaoParams);
-        botaoPrincipal.setOnClickListener(
-                v -> alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo));
+        botaoPrincipal.setOuvinte(new OndaView.AoTocar() {
+            @Override public void tocar() {
+                alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo);
+            }
+            @Override public void segurarCompleto() {
+                Intent parar = new Intent(MainActivity.this, AudioService.class)
+                        .setAction(AudioService.ACAO_PARAR);
+                startService(parar);
+                relogio.postDelayed(MainActivity.this::atualizarTela, 300);
+            }
+        });
         anel.addView(botaoPrincipal);
         tela.addView(anel);
 
@@ -422,17 +429,10 @@ public class MainActivity extends Activity {
         estado.setText(conectado
                 ? "Conectado: " + AudioService.nomePc
                 : "Procurando o PC na Wi-Fi...");
-        botaoPrincipal.setText(AudioService.ouvindo ? "❚❚" : "▶");
+        botaoPrincipal.atualizar(AudioService.nivel, AudioService.ouvindo);
         if (botaoPausar != null) {
             botaoPausar.setText(AudioService.ouvindo ? "Pausar" : "Continuar");
         }
-        GradientDrawable degradeBotao = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                AudioService.ouvindo
-                        ? new int[] {Color.rgb(52, 211, 153), ESMERALDA}
-                        : new int[] {Color.rgb(96, 165, 250), AZUL});
-        degradeBotao.setShape(GradientDrawable.OVAL);
-        botaoPrincipal.setBackground(degradeBotao);
         detalhe.setText(AudioService.ouvindo
                 ? "Tocando em " + AudioService.qualidadeEfetiva
                         + "  •  perdidos: " + AudioService.pacotesPerdidos
