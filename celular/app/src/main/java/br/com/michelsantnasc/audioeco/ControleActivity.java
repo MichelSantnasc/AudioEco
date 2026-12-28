@@ -44,7 +44,6 @@ public class ControleActivity extends Activity {
     private float distanciaToque;
     private boolean doisDedos;
     private LinearLayout painelTeclado;
-    private LinearLayout painelMidia;
     private LinearLayout painelAtalhos;
     private LinearLayout gaveta;
     private View fundoGaveta;
@@ -242,13 +241,13 @@ public class ControleActivity extends Activity {
                         android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
             }
         });
-        Button btnMidia = botao("♪  Mídia", null);
-        btnMidia.setOnClickListener(v -> alternarPainel(painelMidia));
+        Button btnAtalhos = botao("⚡  Atalhos", null);
+        btnAtalhos.setOnClickListener(v -> alternarPainel(painelAtalhos));
         Button btnVoltar = botao("Áudio", null);
         btnVoltar.setTextColor(ESMERALDA);
         btnVoltar.setOnClickListener(v -> finish());
         barra.addView(btnTeclado);
-        barra.addView(btnMidia);
+        barra.addView(btnAtalhos);
         barra.addView(btnVoltar);
         tela.addView(barra);
         raiz.addView(tela);
@@ -304,14 +303,6 @@ public class ControleActivity extends Activity {
                 botao("→", "tecla DIREITA")));
         raiz.addView(painelTeclado);
 
-        painelMidia = painel();
-        painelMidia.addView(linha(
-                botao("⏮", "tecla MIDIA_ANTERIOR"),
-                botao("⏯", "tecla MIDIA_PLAY"),
-                botao("⏭", "tecla MIDIA_PROXIMA"),
-                botao("🔇", "tecla MIDIA_MUDO"),
-                botao("🔊", "tecla MIDIA_VOLUME")));
-        raiz.addView(painelMidia);
 
         painelAtalhos = painel();
         painelAtalhos.addView(linha(
@@ -422,7 +413,6 @@ public class ControleActivity extends Activity {
         gaveta.addView(nomePc);
         gaveta.addView(itemGaveta("🖱  Mouse e teclado", "Mouse e teclado", null));
         gaveta.addView(itemGaveta("⌨  Teclado", "Teclado", painelTeclado));
-        gaveta.addView(itemGaveta("♪  Mídia", "Mídia", painelMidia));
         gaveta.addView(itemGaveta("⚡  Atalhos e energia", "Atalhos e energia",
                 painelAtalhos));
         gaveta.setVisibility(View.GONE);
@@ -524,7 +514,6 @@ public class ControleActivity extends Activity {
             titulo.setText(tituloNovo);
             mostrarGaveta(false);
             painelTeclado.setVisibility(View.GONE);
-            painelMidia.setVisibility(View.GONE);
             painelAtalhos.setVisibility(View.GONE);
             if (painel != null) painel.setVisibility(View.VISIBLE);
         });
@@ -534,7 +523,6 @@ public class ControleActivity extends Activity {
     private void alternarPainel(View painel) {
         boolean mostrar = painel.getVisibility() != View.VISIBLE;
         painelTeclado.setVisibility(View.GONE);
-        painelMidia.setVisibility(View.GONE);
         painelAtalhos.setVisibility(View.GONE);
         if (mostrar) painel.setVisibility(View.VISIBLE);
     }
