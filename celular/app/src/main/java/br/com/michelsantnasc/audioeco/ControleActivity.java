@@ -321,6 +321,9 @@ public class ControleActivity extends Activity {
                 botao("Bloquear PC", "atalho bloquear"),
                 botao("Abrir YouTube", "atalho youtube")));
         painelAtalhos.addView(linha(
+                botao("☀ Brilho −", "atalho brilho_menos"),
+                botao("☀ Brilho +", "atalho brilho_mais")));
+        painelAtalhos.addView(linha(
                 botao("Suspender PC", "atalho suspender"),
                 botaoCancelarDesligar()));
         Button desligar = botao("Desligar PC (30s)", null);
