@@ -224,6 +224,51 @@ def _enviar_entrada(entradas):
     ctypes.windll.user32.SendInput(len(lista), arr, ctypes.sizeof(ENTRADA))
 
 
+_brilho_alvo = [None]
+_brilho_rodando = [False]
+import threading as _threading
+_brilho_trava = _threading.Lock()
+
+
+def _ajustar_brilho(passo: int) -> None:
+    """Junta toques seguidos e aplica uma vez so, sem abrir
+    um PowerShell por toque."""
+    with _brilho_trava:
+        if _brilho_alvo[0] is None:
+            _brilho_alvo[0] = passo
+        else:
+            _brilho_alvo[0] += passo
+        if _brilho_rodando[0]:
+            return
+        _brilho_rodando[0] = True
+
+    def aplicar() -> None:
+        import subprocess
+        import time
+        while True:
+            time.sleep(0.35)  # espera os toques seguidos juntarem
+            with _brilho_trava:
+                total = _brilho_alvo[0] or 0
+                _brilho_alvo[0] = None
+                if not total:
+                    _brilho_rodando[0] = False
+                    return
+            script = (
+                "$atual = (Get-WmiObject -Namespace root/WMI "
+                "-Class WmiMonitorBrightness).CurrentBrightness; "
+                f"$novo = [Math]::Max(0, [Math]::Min(100, "
+                f"$atual + {total})); "
+                "(Get-WmiObject -Namespace root/WMI "
+                "-Class WmiMonitorBrightnessMethods)"
+                ".WmiSetBrightness(1, $novo) | Out-Null")
+            subprocess.run(
+                ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
+                 "-Command", script],
+                creationflags=0x08000000)  # CREATE_NO_WINDOW
+
+    _threading.Thread(target=aplicar, daemon=True).start()
+
+
 def executar_comando(texto: str) -> None:
     """Comandos vindos da tela Controle do PC do app."""
     partes = texto.split(" ", 2)
@@ -283,17 +328,7 @@ def executar_comando(texto: str) -> None:
                 ctypes.windll.user32.LockWorkStation()
             elif resto in ("brilho_mais", "brilho_menos"):
                 passo = 10 if resto == "brilho_mais" else -10
-                script = (
-                    "$atual = (Get-WmiObject -Namespace root/WMI "
-                    "-Class WmiMonitorBrightness).CurrentBrightness; "
-                    f"$novo = [Math]::Max(0, [Math]::Min(100, "
-                    f"$atual + {passo})); "
-                    "(Get-WmiObject -Namespace root/WMI "
-                    "-Class WmiMonitorBrightnessMethods)"
-                    ".WmiSetBrightness(1, $novo) | Out-Null")
-                subprocess.Popen(
-                    ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
-                     "-Command", script])
+                _ajustar_brilho(passo)
             elif resto == "youtube":
                 subprocess.Popen(["cmd", "/c", "start", "",
                                   "https://www.youtube.com"])
