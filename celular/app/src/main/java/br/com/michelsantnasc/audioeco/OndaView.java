@@ -3,83 +3,99 @@ package br.com.michelsantnasc.audioeco;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** Orbe de audio: barras reagindo ao som, segurar enche o anel. */
+/** Orbe de pontinhos: procurando gira, tocando pulsa com o audio,
+ *  pausado respira. Toque pausa/continua. */
 public class OndaView extends View {
+
+    public static final int PROCURANDO = 0;
+    public static final int CONECTANDO = 1;
+    public static final int TOCANDO = 2;
+    public static final int PAUSADO = 3;
 
     public interface AoTocar {
         void tocar();
         void segurarCompleto();
     }
 
+    private static final int PONTOS = 300;
+    private final float[][] esfera = new float[PONTOS][3];
     private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float[] barras = new float[24];
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private float nivel;
-    private boolean tocando;
-    private float progressoSegurar;
-    private long inicioSegurar;
+    private int estado = PROCURANDO;
+    private float angulo;
+    private boolean animando;
     private AoTocar ouvinte;
 
     public OndaView(Context contexto) {
         super(contexto);
+        double dourado = Math.PI * (3 - Math.sqrt(5));
+        for (int i = 0; i < PONTOS; i++) {
+            double y = 1 - (i / (double) (PONTOS - 1)) * 2;
+            double r = Math.sqrt(Math.max(0, 1 - y * y));
+            double t = dourado * i;
+            esfera[i][0] = (float) (Math.cos(t) * r);
+            esfera[i][1] = (float) y;
+            esfera[i][2] = (float) (Math.sin(t) * r);
+        }
     }
 
     public void setOuvinte(AoTocar ouvinte) {
         this.ouvinte = ouvinte;
     }
 
-    public void atualizar(float novoNivel, boolean estaTocando) {
+    public void atualizar(float novoNivel, int novoEstado) {
         nivel = novoNivel;
-        tocando = estaTocando;
-        System.arraycopy(barras, 1, barras, 0, barras.length - 1);
-        barras[barras.length - 1] = Math.min(1f, novoNivel * 1.6f);
-        invalidate();
+        estado = novoEstado;
+        if (!animando && getVisibility() == VISIBLE) {
+            animando = true;
+            relogio.post(quadro);
+        }
     }
 
-    private final Runnable encher = new Runnable() {
+    private final Runnable quadro = new Runnable() {
         @Override
         public void run() {
-            progressoSegurar = Math.min(1f,
-                    (System.currentTimeMillis() - inicioSegurar) / 900f);
-            invalidate();
-            if (progressoSegurar >= 1f) {
-                progressoSegurar = 0f;
-                if (ouvinte != null) ouvinte.segurarCompleto();
-                invalidate();
+            if (getVisibility() != VISIBLE || !isShown()) {
+                animando = false;
                 return;
             }
-            relogio.postDelayed(this, 16);
+            angulo += estado == PROCURANDO ? 0.03f
+                    : estado == CONECTANDO ? 0.02f : 0.008f;
+            invalidate();
+            relogio.postDelayed(this, 33);
         }
     };
 
     @Override
+    protected void onDetachedFromWindow() {
+        relogio.removeCallbacks(quadro);
+        animando = false;
+        super.onDetachedFromWindow();
+    }
+
+    private long inicioToque;
+
+    @Override
     public boolean onTouchEvent(MotionEvent evento) {
-        switch (evento.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                inicioSegurar = System.currentTimeMillis();
-                relogio.postDelayed(encher, 250);
-                return true;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                relogio.removeCallbacks(encher);
-                boolean foiToque = progressoSegurar == 0f
-                        && System.currentTimeMillis() - inicioSegurar < 400;
-                progressoSegurar = 0f;
-                invalidate();
-                if (foiToque && ouvinte != null) ouvinte.tocar();
-                return true;
-            default:
-                return true;
+        if (evento.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            inicioToque = System.currentTimeMillis();
+            return true;
         }
+        if (evento.getActionMasked() == MotionEvent.ACTION_UP) {
+            if (System.currentTimeMillis() - inicioToque < 400
+                    && ouvinte != null) {
+                ouvinte.tocar();
+            }
+            return true;
+        }
+        return true;
     }
 
     @Override
@@ -87,41 +103,47 @@ public class OndaView extends View {
         super.onDraw(canvas);
         float cx = getWidth() / 2f;
         float cy = getHeight() / 2f;
-        float raio = Math.min(cx, cy) - 6f;
-
-        // brilho reagindo ao audio
-        float brilho = tocando ? 0.25f + nivel * 0.75f : 0.12f;
-        pincel.setShader(new LinearGradient(
-                cx - raio, cy - raio, cx + raio, cy + raio,
-                new int[] {Color.rgb(16, 185, 129), Color.rgb(37, 99, 235)},
-                null, Shader.TileMode.CLAMP));
-        pincel.setAlpha((int) (90 + brilho * 140));
-        pincel.setStyle(Paint.Style.FILL);
-        canvas.drawCircle(cx, cy, raio, pincel);
-        pincel.setShader(null);
-        pincel.setAlpha(255);
-
-        // barras da onda
-        pincel.setColor(Color.WHITE);
-        pincel.setStrokeCap(Paint.Cap.ROUND);
-        float larguraUtil = raio * 1.35f;
-        float passo = larguraUtil / barras.length;
-        pincel.setStrokeWidth(passo * 0.55f);
-        for (int i = 0; i < barras.length; i++) {
-            float x = cx - larguraUtil / 2f + passo * (i + 0.5f);
-            float altura = Math.max(6f, barras[i] * raio * 1.1f);
-            if (!tocando) altura = 6f;
-            canvas.drawLine(x, cy - altura / 2f, x, cy + altura / 2f, pincel);
+        float base = Math.min(cx, cy) - 8f;
+        long agora = System.currentTimeMillis();
+        float escala;
+        switch (estado) {
+            case TOCANDO:
+                escala = 0.82f + Math.min(1f, nivel * 1.6f) * 0.18f;
+                break;
+            case PAUSADO:
+                escala = 0.88f + (float) Math.sin(agora / 900.0) * 0.05f;
+                break;
+            default:
+                escala = 0.9f;
         }
+        float raio = base * escala;
+        float cos = (float) Math.cos(angulo);
+        float sen = (float) Math.sin(angulo);
+        float varredura = (float) ((agora % 2400) / 2400.0) * 2f - 1f;
 
-        // anel enchendo ao segurar
-        if (progressoSegurar > 0f) {
-            pincel.setStyle(Paint.Style.STROKE);
-            pincel.setStrokeWidth(10f);
-            pincel.setColor(Color.rgb(52, 211, 153));
-            RectF arco = new RectF(cx - raio, cy - raio, cx + raio, cy + raio);
-            canvas.drawArc(arco, -90f, progressoSegurar * 360f, false, pincel);
+        for (int i = 0; i < PONTOS; i++) {
+            float x = esfera[i][0];
+            float y = esfera[i][1];
+            float z = esfera[i][2];
+            float rx = x * cos + z * sen;
+            float rz = -x * sen + z * cos;
+            float profundidade = (rz + 1f) / 2f;
+            float px = cx + rx * raio;
+            float py = cy + y * raio;
+            float tamanho = 1.5f + profundidade * 3.2f;
+            int alfa = (int) (50 + profundidade * 205);
+            if (estado == PROCURANDO) {
+                float perto = 1f - Math.min(1f,
+                        Math.abs(rx - varredura) * 2.2f);
+                alfa = (int) Math.min(255, alfa * (0.35f + perto));
+                tamanho += perto * 2f;
+            }
+            pincel.setColor(estado == PAUSADO
+                    ? Color.rgb(100, 116, 139)
+                    : Color.rgb(52, 211, 153));
+            pincel.setAlpha(alfa);
             pincel.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(px, py, tamanho, pincel);
         }
     }
 }

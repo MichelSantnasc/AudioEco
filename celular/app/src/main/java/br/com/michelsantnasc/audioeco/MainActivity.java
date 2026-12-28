@@ -429,7 +429,12 @@ public class MainActivity extends Activity {
         estado.setText(conectado
                 ? "Conectado: " + AudioService.nomePc
                 : "Procurando o PC na Wi-Fi...");
-        botaoPrincipal.atualizar(AudioService.nivel, AudioService.ouvindo);
+        int estadoOrbe = AudioService.ouvindo
+                ? (AudioService.nomePc.isEmpty()
+                        ? OndaView.CONECTANDO : OndaView.TOCANDO)
+                : (AudioService.nomePc.isEmpty()
+                        ? OndaView.PROCURANDO : OndaView.PAUSADO);
+        botaoPrincipal.atualizar(AudioService.nivel, estadoOrbe);
         if (botaoPausar != null) {
             botaoPausar.setText(AudioService.ouvindo ? "Pausar" : "Continuar");
         }
