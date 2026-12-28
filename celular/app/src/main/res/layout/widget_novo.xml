@@ -39,12 +39,12 @@
 
     <TextView
         android:id="@+id/widget3_mouse"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:layout_marginTop="10dp"
         android:background="@drawable/widget_botao_fundo"
         android:gravity="center"
-        android:text="🖱  Remoto"
+        android:text="🖱"
         android:textColor="#FFFFFF"
-        android:textSize="16sp" />
+        android:textSize="24sp" />
 </LinearLayout>
