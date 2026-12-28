@@ -67,6 +67,7 @@ public class AudioWidget extends AppWidgetProvider {
         }
         try {
             RemotoWidget.atualizar(contexto);
+            EcoWidget.atualizar(contexto);
         } catch (Exception ignored) {
         }
     }
