@@ -47,6 +47,8 @@ public class ControleActivity extends Activity {
     private boolean prontoArrastar;
     private float inicioX;
     private float inicioY;
+    private float rolagemTotal;
+    private long inicioDoisDedos;
     private final android.os.Handler relogioArrasto =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable comecarArrasto;
@@ -201,7 +203,7 @@ public class ControleActivity extends Activity {
         TextView instrucoes = new TextView(this);
         instrucoes.setText("Use o toque para simular movimento do mouse:\n\n"
                 + "Toque com um dedo para simular o\nclique com o botão esquerdo.\n\n"
-                + "Toque longo para simular o\nclique com o botão direito.\n\n"
+                + "Dois dedos parados para simular o\nclique com o botão direito.\n\n"
                 + "Segure um instante e arraste para\nsegurar e arrastar (barra, janela).\n\n"
                 + "Arraste dois dedos para rolar.");
         instrucoes.setTextSize(16);
@@ -235,6 +237,8 @@ public class ControleActivity extends Activity {
                     return true;
                 case MotionEvent.ACTION_POINTER_DOWN:
                     doisDedos = true;
+                    rolagemTotal = 0;
+                    inicioDoisDedos = System.currentTimeMillis();
                     ultimoY = evento.getY();
                     return true;
                 case MotionEvent.ACTION_MOVE:
@@ -244,6 +248,7 @@ public class ControleActivity extends Activity {
                             Math.abs(evento.getX() - inicioX)
                                     + Math.abs(evento.getY() - inicioY));
                     if (doisDedos || evento.getPointerCount() > 1) {
+                        rolagemTotal += Math.abs(dy);
                         if (Math.abs(dy) > 2) enviar("rolagem " + (int) (dy * 4));
                     } else {
                         if (prontoArrastar && !arrastando) {
@@ -264,10 +269,16 @@ public class ControleActivity extends Activity {
                     if (arrastando) {
                         enviar("clique_soltar");
                         arrastando = false;
+                    } else if (doisDedos && rolagemTotal < dp(12)
+                            && System.currentTimeMillis() - inicioDoisDedos < 600
+                            && evento.getActionMasked()
+                                    == MotionEvent.ACTION_UP) {
+                        vibrar();
+                        enviar("clique_direito");
                     } else if (!doisDedos && distanciaToque < dp(10)
                             && evento.getActionMasked()
                                     == MotionEvent.ACTION_UP) {
-                        enviar(duracao > 450 ? "clique_direito" : "clique");
+                        enviar("clique");
                     }
                     return true;
                 default:
