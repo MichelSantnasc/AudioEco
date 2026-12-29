@@ -285,6 +285,66 @@ public class ControleActivity extends Activity {
                     return true;
             }
         });
+        // Botao flutuante de clique direito, arrastavel e transparente.
+        TextView botaoDireito = new TextView(this);
+        botaoDireito.setText("R");
+        botaoDireito.setTextSize(20);
+        botaoDireito.setTypeface(Typeface.DEFAULT_BOLD);
+        botaoDireito.setTextColor(Color.WHITE);
+        botaoDireito.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable fundoDireito =
+                new android.graphics.drawable.GradientDrawable();
+        fundoDireito.setShape(
+                android.graphics.drawable.GradientDrawable.OVAL);
+        fundoDireito.setColor(Color.argb(110, 37, 99, 235));
+        fundoDireito.setStroke(dp(1), Color.argb(160, 255, 255, 255));
+        botaoDireito.setBackground(fundoDireito);
+        FrameLayout.LayoutParams direitoParams =
+                new FrameLayout.LayoutParams(dp(58), dp(58));
+        direitoParams.gravity = Gravity.BOTTOM | Gravity.END;
+        direitoParams.rightMargin = dp(18);
+        direitoParams.bottomMargin = dp(18);
+        botaoDireito.setLayoutParams(direitoParams);
+        botaoDireito.setOnTouchListener(new View.OnTouchListener() {
+            private float toqueX;
+            private float toqueY;
+            private float inicioBotaoX;
+            private float inicioBotaoY;
+            @Override
+            public boolean onTouch(View v, MotionEvent evento) {
+                switch (evento.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        toqueX = evento.getRawX();
+                        toqueY = evento.getRawY();
+                        inicioBotaoX = v.getX();
+                        inicioBotaoY = v.getY();
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float novoX = inicioBotaoX
+                                + evento.getRawX() - toqueX;
+                        float novoY = inicioBotaoY
+                                + evento.getRawY() - toqueY;
+                        novoX = Math.max(0, Math.min(novoX,
+                                touchpad.getWidth() - v.getWidth()));
+                        novoY = Math.max(0, Math.min(novoY,
+                                touchpad.getHeight() - v.getHeight()));
+                        v.setX(novoX);
+                        v.setY(novoY);
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        float andou = Math.abs(evento.getRawX() - toqueX)
+                                + Math.abs(evento.getRawY() - toqueY);
+                        if (andou < dp(12)) {
+                            vibrar();
+                            enviar("clique_direito");
+                        }
+                        return true;
+                    default:
+                        return true;
+                }
+            }
+        });
+        touchpad.addView(botaoDireito);
         tela.addView(touchpad);
 
         // Barra de baixo fina: teclado | midia | voltar
