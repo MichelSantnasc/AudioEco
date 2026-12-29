@@ -43,6 +43,11 @@ public class ControleActivity extends Activity {
     private long inicioToque;
     private float distanciaToque;
     private boolean doisDedos;
+    private boolean arrastando;
+    private boolean prontoArrastar;
+    private final android.os.Handler relogioArrasto =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable comecarArrasto;
     private LinearLayout painelTeclado;
     private LinearLayout painelAtalhos;
     private LinearLayout gaveta;
@@ -195,6 +200,7 @@ public class ControleActivity extends Activity {
         instrucoes.setText("Use o toque para simular movimento do mouse:\n\n"
                 + "Toque com um dedo para simular o\nclique com o botão esquerdo.\n\n"
                 + "Toque longo para simular o\nclique com o botão direito.\n\n"
+                + "Segure um instante e arraste para\nsegurar e arrastar (barra, janela).\n\n"
                 + "Arraste dois dedos para rolar.");
         instrucoes.setTextSize(16);
         instrucoes.setTextColor(TEXTO_FRACO);
@@ -213,6 +219,15 @@ public class ControleActivity extends Activity {
                     inicioToque = System.currentTimeMillis();
                     distanciaToque = 0;
                     doisDedos = false;
+                    arrastando = false;
+                    prontoArrastar = false;
+                    comecarArrasto = () -> {
+                        if (distanciaToque < dp(14)) {
+                            prontoArrastar = true;
+                            vibrar();
+                        }
+                    };
+                    relogioArrasto.postDelayed(comecarArrasto, 380);
                     return true;
                 case MotionEvent.ACTION_POINTER_DOWN:
                     doisDedos = true;
@@ -225,14 +240,27 @@ public class ControleActivity extends Activity {
                     if (doisDedos || evento.getPointerCount() > 1) {
                         if (Math.abs(dy) > 2) enviar("rolagem " + (int) (dy * 4));
                     } else {
+                        if (prontoArrastar && !arrastando) {
+                            arrastando = true;
+                            enviar("clique_segurar");
+                        }
                         moverMouse(dx, dy);
                     }
                     ultimoX = evento.getX();
                     ultimoY = evento.getY();
                     return true;
                 case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (comecarArrasto != null) {
+                        relogioArrasto.removeCallbacks(comecarArrasto);
+                    }
                     long duracao = System.currentTimeMillis() - inicioToque;
-                    if (!doisDedos && distanciaToque < dp(10)) {
+                    if (arrastando) {
+                        enviar("clique_soltar");
+                        arrastando = false;
+                    } else if (!doisDedos && distanciaToque < dp(10)
+                            && evento.getActionMasked()
+                                    == MotionEvent.ACTION_UP) {
                         enviar(duracao > 450 ? "clique_direito" : "clique");
                     }
                     return true;

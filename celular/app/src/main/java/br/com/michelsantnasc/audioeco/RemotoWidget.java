@@ -15,7 +15,7 @@ public class RemotoWidget extends AppWidgetProvider {
         RemoteViews visao = new RemoteViews(
                 contexto.getPackageName(), R.layout.widget_remoto);
         boolean ouvindo = AudioService.ouvindo;
-        visao.setTextViewText(R.id.widget2_botao, ouvindo ? "❚❚" : "▶");
+        visao.setTextViewText(R.id.widget2_botao, ouvindo ? (AudioService.mudo ? "🔇" : "🔊") : "▶");
         visao.setTextViewText(R.id.widget2_estado, ouvindo
                 ? (AudioService.nomePc.isEmpty()
                         ? "Conectando..." : "Tocando: " + AudioService.nomePc)

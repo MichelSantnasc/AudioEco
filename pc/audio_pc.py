@@ -283,6 +283,10 @@ def executar_comando(texto: str) -> None:
         elif acao == "clique":
             _enviar_entrada([(0, (0, 0, 0, 0x0002, 0, None)),
                              (0, (0, 0, 0, 0x0004, 0, None))])
+        elif acao == "clique_segurar":
+            _enviar_entrada([(0, (0, 0, 0, 0x0002, 0, None))])
+        elif acao == "clique_soltar":
+            _enviar_entrada([(0, (0, 0, 0, 0x0004, 0, None))])
         elif acao == "clique_direito":
             _enviar_entrada([(0, (0, 0, 0, 0x0008, 0, None)),
                              (0, (0, 0, 0, 0x0010, 0, None))])

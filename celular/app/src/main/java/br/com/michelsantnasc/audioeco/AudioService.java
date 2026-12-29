@@ -42,11 +42,13 @@ public class AudioService extends Service {
     public static final String ACAO_MIC = "mic";
     public static final String ACAO_PARAR = "parar";
     public static final String ACAO_ALTERNAR = "alternar"; // widget
+    public static final String ACAO_MUDO = "mudo";
     public static final String EXTRA_LIGAR = "ligar";
 
     // Estado lido pela tela (simples de proposito, uso pessoal).
     public static volatile boolean rodando = false;
     public static volatile boolean ouvindo = false;
+    public static volatile boolean mudo = false;
     public static volatile boolean micLigado = false;
     public static volatile String nomePc = "";
     public static volatile long pacotesRecebidos = 0;
@@ -123,8 +125,13 @@ public class AudioService extends Service {
             if (!ligar) ouvindo = false;
         }
         if (ACAO_ALTERNAR.equals(acao)) {
-            if (ouvindo) ouvindo = false;
-            else iniciarOuvir();
+            // Widget: conectado alterna o mudo; desconectado conecta.
+            if (ouvindo) mudo = !mudo;
+            else { mudo = false; iniciarOuvir(); }
+        }
+        if (ACAO_MUDO.equals(acao)) {
+            if (!ouvindo) iniciarOuvir();
+            mudo = ligar;
         }
         if (ACAO_MIC.equals(acao)) {
             if (ligar && !micLigado) iniciarMic();
@@ -145,6 +152,7 @@ public class AudioService extends Service {
         ativo = false;
         rodando = false;
         ouvindo = false;
+        mudo = false;
         micLigado = false;
         nomePc = "";
         ipPc = null;
@@ -439,8 +447,8 @@ public class AudioService extends Service {
                     // Deriva: reserva cheia demais tira 1 frame; vazia repete 1.
                     int naFila;
                     synchronized (trava) { naFila = fila.size(); }
-                    tocador.setVolume(Math.min(1f, volume));
-                    if (volume > 1f) pcm = amplificar(pcm, volume);
+                    tocador.setVolume(mudo ? 0f : Math.min(1f, volume));
+                    if (!mudo && volume > 1f) pcm = amplificar(pcm, volume);
                     int frameBytes = canaisAtual * 2;
                     if (naFila > alvoPacotes() + 3 && pcm.length > frameBytes * 2) {
                         tocador.write(pcm, frameBytes, pcm.length - frameBytes);

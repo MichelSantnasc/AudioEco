@@ -15,7 +15,7 @@ public class EcoWidget extends AppWidgetProvider {
         RemoteViews visao = new RemoteViews(
                 contexto.getPackageName(), R.layout.widget_novo);
         boolean ouvindo = AudioService.ouvindo;
-        visao.setTextViewText(R.id.widget3_botao, ouvindo ? "❚❚" : "▶");
+        visao.setTextViewText(R.id.widget3_botao, ouvindo ? (AudioService.mudo ? "🔇" : "🔊") : "▶");
         visao.setTextViewText(R.id.widget3_estado, ouvindo
                 ? (AudioService.nomePc.isEmpty()
                         ? "Conectando..." : AudioService.nomePc)

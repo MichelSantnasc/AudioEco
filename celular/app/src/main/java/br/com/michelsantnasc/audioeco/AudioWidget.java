@@ -22,7 +22,7 @@ public class AudioWidget extends AppWidgetProvider {
     static RemoteViews montar(Context contexto) {
         RemoteViews visao = new RemoteViews(contexto.getPackageName(), R.layout.widget);
         boolean tocando = AudioService.ouvindo;
-        visao.setTextViewText(R.id.widget_botao, tocando ? "❚❚" : "▶");
+        visao.setTextViewText(R.id.widget_botao, tocando ? (AudioService.mudo ? "🔇" : "🔊") : "▶");
         String estado = tocando
                 ? (AudioService.nomePc.isEmpty()
                         ? "Procurando o PC..." : "Tocando: " + AudioService.nomePc)

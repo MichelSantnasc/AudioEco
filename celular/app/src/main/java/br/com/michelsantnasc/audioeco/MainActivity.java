@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
         linhaAcoes.setLayoutParams(acoesParams);
 
         botaoPausar = new Button(this);
-        botaoPausar.setText("Pausar");
+        botaoPausar.setText("🔇 Mudo");
         botaoPausar.setTextSize(16);
         botaoPausar.setAllCaps(false);
         botaoPausar.setTextColor(TEXTO);
@@ -197,8 +197,10 @@ public class MainActivity extends Activity {
                 new LinearLayout.LayoutParams(0, dp(52), 1f);
         pausarParams.rightMargin = dp(6);
         botaoPausar.setLayoutParams(pausarParams);
-        botaoPausar.setOnClickListener(
-                v -> alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo));
+        botaoPausar.setOnClickListener(v -> {
+            alternar(AudioService.ACAO_MUDO, !AudioService.mudo);
+            relogio.postDelayed(this::atualizarTela, 200);
+        });
         linhaAcoes.addView(botaoPausar);
 
         Button botaoDesconectar = new Button(this);
@@ -429,6 +431,7 @@ public class MainActivity extends Activity {
         estado.setText(conectado
                 ? "Conectado: " + AudioService.nomePc
                 : "Procurando o PC na Wi-Fi...");
+        botaoPausar.setText(AudioService.mudo ? "🔊 Desmutar" : "🔇 Mudo");
         int estadoOrbe = AudioService.ouvindo
                 ? (AudioService.nomePc.isEmpty()
                         ? OndaView.CONECTANDO : OndaView.TOCANDO)
