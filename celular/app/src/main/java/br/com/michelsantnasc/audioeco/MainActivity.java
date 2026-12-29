@@ -438,9 +438,6 @@ public class MainActivity extends Activity {
                 : (AudioService.nomePc.isEmpty()
                         ? OndaView.PROCURANDO : OndaView.PAUSADO);
         botaoPrincipal.atualizar(AudioService.nivel, estadoOrbe);
-        if (botaoPausar != null) {
-            botaoPausar.setText(AudioService.ouvindo ? "Pausar" : "Continuar");
-        }
         detalhe.setText(AudioService.ouvindo
                 ? "Tocando em " + AudioService.qualidadeEfetiva
                         + "  •  perdidos: " + AudioService.pacotesPerdidos
