@@ -45,6 +45,8 @@ public class ControleActivity extends Activity {
     private boolean doisDedos;
     private boolean arrastando;
     private boolean prontoArrastar;
+    private float inicioX;
+    private float inicioY;
     private final android.os.Handler relogioArrasto =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable comecarArrasto;
@@ -216,6 +218,8 @@ public class ControleActivity extends Activity {
                 case MotionEvent.ACTION_DOWN:
                     ultimoX = evento.getX();
                     ultimoY = evento.getY();
+                    inicioX = evento.getX();
+                    inicioY = evento.getY();
                     inicioToque = System.currentTimeMillis();
                     distanciaToque = 0;
                     doisDedos = false;
@@ -236,7 +240,9 @@ public class ControleActivity extends Activity {
                 case MotionEvent.ACTION_MOVE:
                     float dx = evento.getX() - ultimoX;
                     float dy = evento.getY() - ultimoY;
-                    distanciaToque += Math.abs(dx) + Math.abs(dy);
+                    distanciaToque = Math.max(distanciaToque,
+                            Math.abs(evento.getX() - inicioX)
+                                    + Math.abs(evento.getY() - inicioY));
                     if (doisDedos || evento.getPointerCount() > 1) {
                         if (Math.abs(dy) > 2) enviar("rolagem " + (int) (dy * 4));
                     } else {
