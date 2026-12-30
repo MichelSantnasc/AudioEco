@@ -646,7 +646,7 @@ public class AudioService extends Service {
         return new Notification.Builder(this, canalId)
                 .setContentTitle("Audio Eco")
                 .setContentText(texto)
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setSmallIcon(R.drawable.ic_notificacao)
                 .setContentIntent(abrirPendente)
                 .addAction(new Notification.Action.Builder(
                         null, "Parar", pararPendente).build())
