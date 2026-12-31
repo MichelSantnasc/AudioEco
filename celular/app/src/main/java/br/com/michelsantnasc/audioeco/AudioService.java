@@ -51,6 +51,7 @@ public class AudioService extends Service {
     public static volatile boolean mudo = false;
     public static volatile boolean micLigado = false;
     public static volatile String nomePc = "";
+    private volatile long procurandoDesde = 0;
     public static volatile long pacotesRecebidos = 0;
     public static volatile long pacotesEnviados = 0;
     public static volatile long pacotesPerdidos = 0;
@@ -277,6 +278,21 @@ public class AudioService extends Service {
                     Thread.sleep(5000);
                 } catch (InterruptedException e) {
                     break;
+                }
+                // 10 min procurando sem achar o PC: desiste e pausa,
+                // pra nao ficar a noite toda gastando bateria.
+                if (ouvindo && nomePc.isEmpty()) {
+                    if (procurandoDesde == 0) {
+                        procurandoDesde = System.currentTimeMillis();
+                    } else if (System.currentTimeMillis() - procurandoDesde
+                            > 10 * 60_000) {
+                        ouvindo = false;
+                        procurandoDesde = 0;
+                        mostrarNotificacao();
+                        AudioWidget.atualizar(AudioService.this);
+                    }
+                } else {
+                    procurandoDesde = 0;
                 }
                 // 55 min conectado sem som nenhum: pausa sozinho e solta
                 // o PC pra suspender (captura aberta segura o Windows).
