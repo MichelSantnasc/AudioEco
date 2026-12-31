@@ -48,12 +48,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (android.os.Build.VERSION.SDK_INT >= 31
-                && checkSelfPermission("android.permission.BLUETOOTH_CONNECT")
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(
-                    new String[] {"android.permission.BLUETOOTH_CONNECT"}, 8);
-        }
+        pedirPermissoes();
         densidade = getResources().getDisplayMetrics().density;
         int margem = dp(24);
 
@@ -307,6 +302,27 @@ public class MainActivity extends Activity {
         botaoBluetooth.setLayoutParams(bluetoothParams);
         botaoBluetooth.setOnClickListener(v -> pedirBluetooth());
         tela.addView(botaoBluetooth);
+        Button botaoBateria = new Button(this);
+        botaoBateria.setText("🔋 Liberar bateria (pra não fechar sozinho)");
+        botaoBateria.setTextSize(15);
+        botaoBateria.setAllCaps(false);
+        botaoBateria.setTextColor(TEXTO);
+        botaoBateria.setBackground(arredondado(CARTAO, dp(24)));
+        LinearLayout.LayoutParams bateriaParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+        bateriaParams.bottomMargin = dp(20);
+        botaoBateria.setLayoutParams(bateriaParams);
+        botaoBateria.setVisibility(bateriaLiberada()
+                ? View.GONE : View.VISIBLE);
+        botaoBateria.setOnClickListener(v -> {
+            Intent liberar = new Intent(
+                    android.provider.Settings
+                            .ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(liberar);
+        });
+        tela.addView(botaoBateria);
 
         tela.setPadding(margem, margem, margem, margem);
         android.widget.ScrollView rolagem =
@@ -321,14 +337,33 @@ public class MainActivity extends Activity {
         raiz.addView(rolagem);
         setContentView(raiz);
 
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
-        }
         // Abriu o app: ja procura o PC.
         alternar(AudioService.ACAO_OUVIR, AudioService.ouvindo);
         atualizarTela();
+    }
+
+    /** Pede de uma vez o que falta: notificacao e Bluetooth. */
+    private void pedirPermissoes() {
+        java.util.List<String> faltam = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            faltam.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission("android.permission.BLUETOOTH_CONNECT")
+                        != PackageManager.PERMISSION_GRANTED) {
+            faltam.add("android.permission.BLUETOOTH_CONNECT");
+        }
+        if (!faltam.isEmpty()) {
+            requestPermissions(faltam.toArray(new String[0]), 2);
+        }
+    }
+
+    private boolean bateriaLiberada() {
+        android.os.PowerManager energia = (android.os.PowerManager)
+                getSystemService(POWER_SERVICE);
+        return energia.isIgnoringBatteryOptimizations(getPackageName());
     }
 
     private int dp(int valor) {
