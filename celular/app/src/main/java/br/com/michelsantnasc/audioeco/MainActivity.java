@@ -35,10 +35,12 @@ public class MainActivity extends Activity {
 
     private TextView estado;
     private TextView detalhe;
-    private OndaView botaoPrincipal;
+    private AnelView botaoPrincipal;
     private View barraSom;
     private Button botaoBluetooth;
     private Button botaoPausar;
+    private Button botaoDesconectar;
+    private Button botaoRemoto;
     private final Button[] botoesQualidade = new Button[4];
     private static final String[] QUALIDADES = {"auto", "alta", "media", "baixa"};
     private static final String[] ROTULOS = {"Auto", "Alta", "Média", "Baixa"};
@@ -145,12 +147,12 @@ public class MainActivity extends Activity {
         desenhoAnel.setStroke(dp(2), Color.rgb(51, 65, 85));
         anel.setBackground(desenhoAnel);
 
-        botaoPrincipal = new OndaView(this);
+        botaoPrincipal = new AnelView(this);
         FrameLayout.LayoutParams botaoParams =
                 new FrameLayout.LayoutParams(dp(132), dp(132));
         botaoParams.gravity = Gravity.CENTER;
         botaoPrincipal.setLayoutParams(botaoParams);
-        botaoPrincipal.setOuvinte(new OndaView.AoTocar() {
+        botaoPrincipal.setOuvinte(new AnelView.AoTocar() {
             @Override public void tocar() {
                 alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo);
             }
@@ -198,7 +200,7 @@ public class MainActivity extends Activity {
         });
         linhaAcoes.addView(botaoPausar);
 
-        Button botaoDesconectar = new Button(this);
+        botaoDesconectar = new Button(this);
         botaoDesconectar.setText("Desconectar");
         botaoDesconectar.setTextSize(16);
         botaoDesconectar.setAllCaps(false);
@@ -213,16 +215,20 @@ public class MainActivity extends Activity {
         desconectarParams.leftMargin = dp(6);
         botaoDesconectar.setLayoutParams(desconectarParams);
         botaoDesconectar.setOnClickListener(v -> {
-            Intent parar = new Intent(this, AudioService.class)
-                    .setAction(AudioService.ACAO_PARAR);
-            startService(parar);
+            if (AudioService.ouvindo) {
+                Intent parar = new Intent(this, AudioService.class)
+                        .setAction(AudioService.ACAO_PARAR);
+                startService(parar);
+            } else {
+                alternar(AudioService.ACAO_OUVIR, true);
+            }
             relogio.postDelayed(this::atualizarTela, 300);
         });
         linhaAcoes.addView(botaoDesconectar);
         tela.addView(linhaAcoes);
 
 
-        Button botaoRemoto = new Button(this);
+        botaoRemoto = new Button(this);
         botaoRemoto.setText("🖱 Remoto");
         botaoRemoto.setTextSize(17);
         botaoRemoto.setAllCaps(false);
@@ -289,6 +295,51 @@ public class MainActivity extends Activity {
         }
         cartaoQualidade.addView(linhaQualidade);
         tela.addView(cartaoQualidade);
+
+        LinearLayout cartaoConfig = new LinearLayout(this);
+        cartaoConfig.setOrientation(LinearLayout.VERTICAL);
+        cartaoConfig.setBackground(arredondado(CARTAO, dp(20)));
+        cartaoConfig.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams configParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        configParams.topMargin = dp(16);
+        cartaoConfig.setLayoutParams(configParams);
+        TextView rotuloConfig = new TextView(this);
+        rotuloConfig.setText("Configurações");
+        rotuloConfig.setTextColor(TEXTO_FRACO);
+        rotuloConfig.setGravity(Gravity.CENTER);
+        rotuloConfig.setPadding(0, 0, 0, dp(10));
+        cartaoConfig.addView(rotuloConfig);
+        android.content.SharedPreferences prefsConfig =
+                getSharedPreferences("audioeco", MODE_PRIVATE);
+        android.widget.Switch chaveProcurar = new android.widget.Switch(this);
+        chaveProcurar.setText("Procurar o PC por 10 minutos ao desconectar");
+        chaveProcurar.setTextColor(TEXTO);
+        chaveProcurar.setTextSize(15);
+        chaveProcurar.setChecked(prefsConfig.getBoolean("procurarPc", true));
+        chaveProcurar.setOnCheckedChangeListener((v, ligado) ->
+                prefsConfig.edit().putBoolean("procurarPc", ligado).apply());
+        cartaoConfig.addView(chaveProcurar);
+        TextView ajudaProcurar = new TextView(this);
+        ajudaProcurar.setText("Desligado: desconectou do PC, fica offline "
+                + "e não procura mais.");
+        ajudaProcurar.setTextColor(TEXTO_FRACO);
+        ajudaProcurar.setTextSize(13);
+        ajudaProcurar.setPadding(0, dp(2), 0, dp(12));
+        cartaoConfig.addView(ajudaProcurar);
+        android.widget.Switch chaveRemoto = new android.widget.Switch(this);
+        chaveRemoto.setText("Ocultar o botão Remoto");
+        chaveRemoto.setTextColor(TEXTO);
+        chaveRemoto.setTextSize(15);
+        chaveRemoto.setChecked(prefsConfig.getBoolean("ocultarRemoto", false));
+        chaveRemoto.setOnCheckedChangeListener((v, ligado) -> {
+            prefsConfig.edit().putBoolean("ocultarRemoto", ligado).apply();
+            atualizarTela();
+        });
+        cartaoConfig.addView(chaveRemoto);
+        tela.addView(cartaoConfig);
 
 
         botaoBluetooth = new Button(this);
@@ -465,13 +516,35 @@ public class MainActivity extends Activity {
         boolean conectado = !AudioService.nomePc.isEmpty();
         estado.setText(conectado
                 ? "Conectado: " + AudioService.nomePc
-                : "Procurando o PC na Wi-Fi...");
+                : AudioService.ouvindo
+                        ? "Procurando o PC na Wi-Fi..." : "Offline");
+        if (botaoDesconectar != null) {
+            if (AudioService.ouvindo) {
+                botaoDesconectar.setText("Desconectar");
+                botaoDesconectar.setTextColor(Color.rgb(248, 113, 113));
+                GradientDrawable contorno = new GradientDrawable();
+                contorno.setColor(Color.TRANSPARENT);
+                contorno.setCornerRadius(dp(24));
+                contorno.setStroke(dp(1), Color.rgb(248, 113, 113));
+                botaoDesconectar.setBackground(contorno);
+            } else {
+                botaoDesconectar.setText("Conectar");
+                botaoDesconectar.setTextColor(Color.WHITE);
+                botaoDesconectar.setBackground(
+                        arredondado(ESMERALDA, dp(24)));
+            }
+        }
+        if (botaoRemoto != null) {
+            boolean ocultar = getSharedPreferences("audioeco", MODE_PRIVATE)
+                    .getBoolean("ocultarRemoto", false);
+            botaoRemoto.setVisibility(ocultar ? View.GONE : View.VISIBLE);
+        }
         botaoPausar.setText(AudioService.mudo ? "🔊 Desmutar" : "🔇 Mudo");
         int estadoOrbe = AudioService.ouvindo
                 ? (AudioService.nomePc.isEmpty()
-                        ? OndaView.CONECTANDO : OndaView.TOCANDO)
+                        ? AnelView.CONECTANDO : AnelView.TOCANDO)
                 : (AudioService.nomePc.isEmpty()
-                        ? OndaView.PROCURANDO : OndaView.PAUSADO);
+                        ? AnelView.PROCURANDO : AnelView.PAUSADO);
         botaoPrincipal.atualizar(AudioService.nivel, estadoOrbe);
         detalhe.setText(AudioService.ouvindo
                 ? "Tocando em " + AudioService.qualidadeEfetiva

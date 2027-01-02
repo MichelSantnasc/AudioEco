@@ -52,6 +52,7 @@ public class AudioService extends Service {
     public static volatile boolean micLigado = false;
     public static volatile String nomePc = "";
     private volatile long procurandoDesde = 0;
+    private volatile boolean jaConectou = false;
     public static volatile long pacotesRecebidos = 0;
     public static volatile long pacotesEnviados = 0;
     public static volatile long pacotesPerdidos = 0;
@@ -132,7 +133,8 @@ public class AudioService extends Service {
         }
         if (ACAO_MUDO.equals(acao)) {
             if (!ouvindo) iniciarOuvir();
-            mudo = ligar;
+            // Widget nao manda o extra: alterna. App manda: obedece.
+            mudo = intent.hasExtra(EXTRA_LIGAR) ? ligar : !mudo;
         }
         if (ACAO_MIC.equals(acao)) {
             if (ligar && !micLigado) iniciarMic();
@@ -278,6 +280,16 @@ public class AudioService extends Service {
                     Thread.sleep(5000);
                 } catch (InterruptedException e) {
                     break;
+                }
+                if (!nomePc.isEmpty()) jaConectou = true;
+                // Configuracao desligada: desconectou, fica offline.
+                if (ouvindo && jaConectou && nomePc.isEmpty()
+                        && !getSharedPreferences("audioeco", MODE_PRIVATE)
+                                .getBoolean("procurarPc", true)) {
+                    ouvindo = false;
+                    jaConectou = false;
+                    mostrarNotificacao();
+                    AudioWidget.atualizar(AudioService.this);
                 }
                 // 10 min procurando sem achar o PC: desiste e pausa,
                 // pra nao ficar a noite toda gastando bateria.
