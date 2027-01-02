@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private Button botaoPausar;
     private Button botaoDesconectar;
     private Button botaoRemoto;
+    private TextView estadoCabecalho;
     private final Button[] botoesQualidade = new Button[4];
     private static final String[] QUALIDADES = {"auto", "alta", "media", "baixa"};
     private static final String[] ROTULOS = {"Auto", "Alta", "Média", "Baixa"};
@@ -84,12 +85,34 @@ public class MainActivity extends Activity {
             barra.setLayoutParams(bp);
             logo.addView(barra);
         }
-        LinearLayout linhaTopo = new LinearLayout(this);
-        linhaTopo.setOrientation(LinearLayout.HORIZONTAL);
-        linhaTopo.setGravity(Gravity.END);
-        linhaTopo.setLayoutParams(new LinearLayout.LayoutParams(
+        LinearLayout cabecalho = new LinearLayout(this);
+        cabecalho.setOrientation(LinearLayout.HORIZONTAL);
+        cabecalho.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams cabParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        cabParams.bottomMargin = dp(18);
+        cabecalho.setLayoutParams(cabParams);
+        logoParams.bottomMargin = 0;
+        cabecalho.addView(logo);
+        LinearLayout colunaTitulo = new LinearLayout(this);
+        colunaTitulo.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams colunaParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        colunaParams.leftMargin = dp(14);
+        colunaTitulo.setLayoutParams(colunaParams);
+        TextView titulo = new TextView(this);
+        titulo.setText("Audio Eco");
+        titulo.setTextSize(28);
+        titulo.setTypeface(Typeface.DEFAULT_BOLD);
+        titulo.setTextColor(TEXTO);
+        colunaTitulo.addView(titulo);
+        estadoCabecalho = new TextView(this);
+        estadoCabecalho.setText("Offline");
+        estadoCabecalho.setTextSize(15);
+        estadoCabecalho.setTextColor(TEXTO_FRACO);
+        colunaTitulo.addView(estadoCabecalho);
+        cabecalho.addView(colunaTitulo);
         Button botaoConfig = new Button(this);
         botaoConfig.setText("⚙️");
         botaoConfig.setTextSize(20);
@@ -97,25 +120,8 @@ public class MainActivity extends Activity {
         botaoConfig.setBackground(arredondado(CARTAO, dp(24)));
         botaoConfig.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
         botaoConfig.setOnClickListener(v -> abrirConfiguracoes());
-        linhaTopo.addView(botaoConfig);
-        tela.addView(linhaTopo);
-        tela.addView(logo);
-
-        TextView titulo = new TextView(this);
-        titulo.setText("Audio Eco");
-        titulo.setTextSize(34);
-        titulo.setTypeface(Typeface.DEFAULT_BOLD);
-        titulo.setTextColor(TEXTO);
-        titulo.setGravity(Gravity.CENTER);
-        tela.addView(titulo);
-
-        TextView subtitulo = new TextView(this);
-        subtitulo.setText("o som do PC no seu celular");
-        subtitulo.setTextSize(15);
-        subtitulo.setTextColor(TEXTO_FRACO);
-        subtitulo.setGravity(Gravity.CENTER);
-        subtitulo.setPadding(0, dp(4), 0, dp(28));
-        tela.addView(subtitulo);
+        cabecalho.addView(botaoConfig);
+        tela.addView(cabecalho);
 
         estado = new TextView(this);
         estado.setText("Procurando o PC na Wi-Fi...");
@@ -124,6 +130,7 @@ public class MainActivity extends Activity {
         estado.setGravity(Gravity.CENTER);
         estado.setBackground(arredondado(CARTAO, dp(24)));
         estado.setPadding(dp(18), dp(10), dp(18), dp(10));
+        estado.setVisibility(View.GONE);
         tela.addView(estado);
 
         // Barrinha verde que mexe com o som.
@@ -169,7 +176,15 @@ public class MainActivity extends Activity {
         botaoPrincipal.setLayoutParams(botaoParams);
         botaoPrincipal.setOuvinte(new AnelView.AoTocar() {
             @Override public void tocar() {
-                alternar(AudioService.ACAO_OUVIR, !AudioService.ouvindo);
+                if (AudioService.ouvindo) {
+                    Intent parar = new Intent(MainActivity.this,
+                            AudioService.class)
+                            .setAction(AudioService.ACAO_PARAR);
+                    startService(parar);
+                } else {
+                    alternar(AudioService.ACAO_OUVIR, true);
+                }
+                relogio.postDelayed(MainActivity.this::atualizarTela, 300);
             }
             @Override public void segurarCompleto() {
                 Intent parar = new Intent(MainActivity.this, AudioService.class)
@@ -207,7 +222,7 @@ public class MainActivity extends Activity {
         botaoPausar.setBackground(arredondado(CARTAO, dp(24)));
         LinearLayout.LayoutParams pausarParams =
                 new LinearLayout.LayoutParams(0, dp(52), 1f);
-        pausarParams.rightMargin = dp(6);
+
         botaoPausar.setLayoutParams(pausarParams);
         botaoPausar.setOnClickListener(v -> {
             alternar(AudioService.ACAO_MUDO, !AudioService.mudo);
@@ -215,31 +230,6 @@ public class MainActivity extends Activity {
         });
         linhaAcoes.addView(botaoPausar);
 
-        botaoDesconectar = new Button(this);
-        botaoDesconectar.setText("Desconectar");
-        botaoDesconectar.setTextSize(16);
-        botaoDesconectar.setAllCaps(false);
-        botaoDesconectar.setTextColor(Color.rgb(248, 113, 113));
-        GradientDrawable contorno = new GradientDrawable();
-        contorno.setColor(Color.TRANSPARENT);
-        contorno.setCornerRadius(dp(24));
-        contorno.setStroke(dp(1), Color.rgb(248, 113, 113));
-        botaoDesconectar.setBackground(contorno);
-        LinearLayout.LayoutParams desconectarParams =
-                new LinearLayout.LayoutParams(0, dp(52), 1f);
-        desconectarParams.leftMargin = dp(6);
-        botaoDesconectar.setLayoutParams(desconectarParams);
-        botaoDesconectar.setOnClickListener(v -> {
-            if (AudioService.ouvindo) {
-                Intent parar = new Intent(this, AudioService.class)
-                        .setAction(AudioService.ACAO_PARAR);
-                startService(parar);
-            } else {
-                alternar(AudioService.ACAO_OUVIR, true);
-            }
-            relogio.postDelayed(this::atualizarTela, 300);
-        });
-        linhaAcoes.addView(botaoDesconectar);
         tela.addView(linhaAcoes);
 
 
@@ -524,6 +514,24 @@ public class MainActivity extends Activity {
                 ? "Conectado: " + AudioService.nomePc
                 : AudioService.ouvindo
                         ? "Procurando o PC na Wi-Fi..." : "Offline");
+        if (estadoCabecalho != null) {
+            estadoCabecalho.setText(conectado
+                    ? "Conectado: " + AudioService.nomePc
+                    : AudioService.ouvindo
+                            ? "Procurando o PC na Wi-Fi..." : "Offline");
+            estadoCabecalho.setTextColor(conectado
+                    ? Color.rgb(52, 211, 153) : TEXTO_FRACO);
+        }
+        if (botaoRemoto != null) {
+            GradientDrawable degrade = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    conectado
+                            ? new int[] {ESMERALDA, AZUL}
+                            : new int[] {Color.rgb(220, 38, 38),
+                                    Color.rgb(153, 27, 27)});
+            degrade.setCornerRadius(dp(24));
+            botaoRemoto.setBackground(degrade);
+        }
         if (botaoDesconectar != null) {
             if (AudioService.ouvindo) {
                 botaoDesconectar.setText("Desconectar");

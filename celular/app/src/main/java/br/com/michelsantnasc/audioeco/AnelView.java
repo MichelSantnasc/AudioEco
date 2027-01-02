@@ -78,10 +78,9 @@ public class AnelView extends View {
         tinta.setColor(Color.WHITE);
         float u = raio * 0.16f;
         if (estado == TOCANDO || estado == CONECTANDO) {
-            canvas.drawRoundRect(cx - u * 1.15f, cy - u * 1.5f,
-                    cx - u * 0.35f, cy + u * 1.5f, u * 0.3f, u * 0.3f, tinta);
-            canvas.drawRoundRect(cx + u * 0.35f, cy - u * 1.5f,
-                    cx + u * 1.15f, cy + u * 1.5f, u * 0.3f, u * 0.3f, tinta);
+            // quadrado de parar, igual player de musica
+            canvas.drawRoundRect(cx - u * 1.25f, cy - u * 1.25f,
+                    cx + u * 1.25f, cy + u * 1.25f, u * 0.35f, u * 0.35f, tinta);
         } else {
             android.graphics.Path play = new android.graphics.Path();
             play.moveTo(cx - u * 0.9f, cy - u * 1.5f);
