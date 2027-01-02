@@ -84,6 +84,21 @@ public class MainActivity extends Activity {
             barra.setLayoutParams(bp);
             logo.addView(barra);
         }
+        LinearLayout linhaTopo = new LinearLayout(this);
+        linhaTopo.setOrientation(LinearLayout.HORIZONTAL);
+        linhaTopo.setGravity(Gravity.END);
+        linhaTopo.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        Button botaoConfig = new Button(this);
+        botaoConfig.setText("⚙️");
+        botaoConfig.setTextSize(20);
+        botaoConfig.setTextColor(TEXTO);
+        botaoConfig.setBackground(arredondado(CARTAO, dp(24)));
+        botaoConfig.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+        botaoConfig.setOnClickListener(v -> abrirConfiguracoes());
+        linhaTopo.addView(botaoConfig);
+        tela.addView(linhaTopo);
         tela.addView(logo);
 
         TextView titulo = new TextView(this);
@@ -296,50 +311,6 @@ public class MainActivity extends Activity {
         cartaoQualidade.addView(linhaQualidade);
         tela.addView(cartaoQualidade);
 
-        LinearLayout cartaoConfig = new LinearLayout(this);
-        cartaoConfig.setOrientation(LinearLayout.VERTICAL);
-        cartaoConfig.setBackground(arredondado(CARTAO, dp(20)));
-        cartaoConfig.setPadding(dp(16), dp(16), dp(16), dp(16));
-        LinearLayout.LayoutParams configParams =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT);
-        configParams.topMargin = dp(16);
-        cartaoConfig.setLayoutParams(configParams);
-        TextView rotuloConfig = new TextView(this);
-        rotuloConfig.setText("Configurações");
-        rotuloConfig.setTextColor(TEXTO_FRACO);
-        rotuloConfig.setGravity(Gravity.CENTER);
-        rotuloConfig.setPadding(0, 0, 0, dp(10));
-        cartaoConfig.addView(rotuloConfig);
-        android.content.SharedPreferences prefsConfig =
-                getSharedPreferences("audioeco", MODE_PRIVATE);
-        android.widget.Switch chaveProcurar = new android.widget.Switch(this);
-        chaveProcurar.setText("Procurar o PC por 10 minutos ao desconectar");
-        chaveProcurar.setTextColor(TEXTO);
-        chaveProcurar.setTextSize(15);
-        chaveProcurar.setChecked(prefsConfig.getBoolean("procurarPc", true));
-        chaveProcurar.setOnCheckedChangeListener((v, ligado) ->
-                prefsConfig.edit().putBoolean("procurarPc", ligado).apply());
-        cartaoConfig.addView(chaveProcurar);
-        TextView ajudaProcurar = new TextView(this);
-        ajudaProcurar.setText("Desligado: desconectou do PC, fica offline "
-                + "e não procura mais.");
-        ajudaProcurar.setTextColor(TEXTO_FRACO);
-        ajudaProcurar.setTextSize(13);
-        ajudaProcurar.setPadding(0, dp(2), 0, dp(12));
-        cartaoConfig.addView(ajudaProcurar);
-        android.widget.Switch chaveRemoto = new android.widget.Switch(this);
-        chaveRemoto.setText("Ocultar o botão Remoto");
-        chaveRemoto.setTextColor(TEXTO);
-        chaveRemoto.setTextSize(15);
-        chaveRemoto.setChecked(prefsConfig.getBoolean("ocultarRemoto", false));
-        chaveRemoto.setOnCheckedChangeListener((v, ligado) -> {
-            prefsConfig.edit().putBoolean("ocultarRemoto", ligado).apply();
-            atualizarTela();
-        });
-        cartaoConfig.addView(chaveRemoto);
-        tela.addView(cartaoConfig);
 
 
         botaoBluetooth = new Button(this);
@@ -506,6 +477,41 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         return AudioService.volumePct;
+    }
+
+    private void abrirConfiguracoes() {
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("audioeco", MODE_PRIVATE);
+        LinearLayout caixa = new LinearLayout(this);
+        caixa.setOrientation(LinearLayout.VERTICAL);
+        caixa.setPadding(dp(20), dp(8), dp(20), dp(8));
+        android.widget.Switch chaveProcurar = new android.widget.Switch(this);
+        chaveProcurar.setText("Procurar o PC por 10 minutos ao desconectar");
+        chaveProcurar.setTextSize(15);
+        chaveProcurar.setChecked(prefs.getBoolean("procurarPc", true));
+        chaveProcurar.setOnCheckedChangeListener((v, ligado) ->
+                prefs.edit().putBoolean("procurarPc", ligado).apply());
+        caixa.addView(chaveProcurar);
+        TextView ajuda = new TextView(this);
+        ajuda.setText("Desligado: desconectou do PC, fica offline "
+                + "e não procura mais.");
+        ajuda.setTextSize(13);
+        ajuda.setPadding(0, dp(2), 0, dp(14));
+        caixa.addView(ajuda);
+        android.widget.Switch chaveRemoto = new android.widget.Switch(this);
+        chaveRemoto.setText("Ocultar o botão Remoto");
+        chaveRemoto.setTextSize(15);
+        chaveRemoto.setChecked(prefs.getBoolean("ocultarRemoto", false));
+        chaveRemoto.setOnCheckedChangeListener((v, ligado) -> {
+            prefs.edit().putBoolean("ocultarRemoto", ligado).apply();
+            atualizarTela();
+        });
+        caixa.addView(chaveRemoto);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Configurações")
+                .setView(caixa)
+                .setPositiveButton("Fechar", null)
+                .show();
     }
 
     private void atualizarTela() {
