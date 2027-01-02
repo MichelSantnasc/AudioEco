@@ -368,7 +368,15 @@ public class ControleActivity extends Activity {
         btnAtalhos.setOnClickListener(v -> alternarPainel(painelAtalhos));
         Button btnVoltar = botao("Áudio", null);
         btnVoltar.setTextColor(ESMERALDA);
-        btnVoltar.setOnClickListener(v -> finish());
+        btnVoltar.setOnClickListener(v -> {
+            // Vindo do widget nao tem tela atras: abrir o Audio de verdade
+            // em vez de so voltar (caia na tela inicial do celular).
+            Intent audio = new Intent(this, MainActivity.class);
+            audio.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(audio);
+            finish();
+        });
         barra.addView(btnTeclado);
         barra.addView(btnAtalhos);
         barra.addView(btnVoltar);
